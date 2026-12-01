@@ -1,38 +1,65 @@
 # 岚桥 LanBridge
 
-岚桥是面向 OpenWrt 系路由器的网页代理管理插件。它支持 Xray 和 Mihomo 两种内核，日常的启停、切换、订阅更新、DNS 和分流管理都可以在局域网网页完成。两个内核互斥运行。
+**在一个局域网页面管理 OpenWrt 路由器的代理、DNS 和分流。**
 
-## 功能
+在电脑上浏览网页、在电视上看视频、让 NAS 直连，一台路由器上的设备可以各有自己的网络策略。岚桥把节点订阅、本地配置转换、DNS 上游和运行诊断放进同一个网页。首次安装后，日常启停、改规则、测速和更新都能用浏览器完成。
 
-| 功能 | 网页操作 |
-| --- | --- |
-| Xray 节点与订阅 | 导入和编辑节点、更新预览、关键词过滤、节点回收、批量 TCPing 和 URLTest、故障切换 |
-| Mihomo 配置 | 使用本地 subconverter 转换多条订阅和节点链接，保存多份配置，编辑完整 YAML、自定义规则和策略组，通过本地 Zashboard 查看连接 |
-| 转换模板 | 上传或粘贴 INI，校验后保存，可编辑、改名、下载和删除 |
-| 透明代理与分流 | Redir 和 TProxy、目标端口过滤、按设备分配直连／代理／阻断策略、中国大陆 IP 绕过和分流结果解释 |
-| DNS | Xray、Mihomo 共用双 dnsproxy，分别设置国内和国外上游，支持加密 DNS、引导与节点解析、备用上游、缓存和 TTL |
-| 维护 | 配置备份与恢复、网络诊断、可视化任务、开机延时、组件与规则更新 |
+支持 **Xray / Mihomo 双内核**。一次运行一个核心，透明代理端口过滤、设备策略与双 dnsproxy 设置可以共用。
+
+[下载稳定版](https://github.com/CierraRunisu/LanBridge/releases/latest) · [部署使用说明](docs/installation.md) · [反馈问题](https://github.com/CierraRunisu/LanBridge/issues)
+
+## 哪些场景适合岚桥？
+
+- **给不同设备指定路线。** 例如让 NAS 直连、让工作电脑使用指定节点或策略组。可以按设备 IP、网段或目标端口设定策略，并在「分流结果解释」里查看连接经过了哪些判断。
+- **订阅更新前先看变化。** 用关键词过滤节点，查看新增、变更和移除。Mihomo 可以先生成一份候选配置，对照节点和规则的变化，再决定是否启用。
+- **把 Mihomo 订阅转换留在路由器上。** 批量粘贴订阅网址或节点链接，用本地模板生成配置。日用和备用配置可以各自保存，再用本地 Zashboard 选策略组、查看连接。
+- **换路由器时迁移配置。** 从网页导出节点、订阅、DNS、设备策略、任务和自定义模板，上传到新设备后先预览再恢复。
+
+## Xray 和 Mihomo 怎么选？
+
+| 内核 | 适合 | 网页里能做什么 |
+| --- | --- | --- |
+| **Xray** | 单独管理节点、按节点测速和切换 | 导入节点链接及支持的 Clash YAML 节点，按协议编辑参数并校验，批量 TCPing / URLTest 并按延迟排序，设置直连、代理、阻断与故障切换 |
+| **Mihomo** | 按服务分组、使用订阅模板和策略组 | 通过本地 subconverter 生成多份配置，编辑完整 YAML 或覆写规则与策略组。策略组支持手动选择、自动测速、故障切换和负载均衡 |
+
+Mihomo 的「模板管理」支持上传 `.ini` 或粘贴内容。自定义模板可先校验再保存，也可以编辑、改名、下载和删除。转换由路由器上的 subconverter 执行，订阅地址用于向相应服务商获取内容。
+
+## 两种内核共用的功能
+
+### 透明代理与分流
+
+支持 Redir、TProxy、透明代理目标端口过滤，以及中国大陆 IP 绕过。开启大陆 IP 绕过后，命中的连接在进入核心前直连。设备策略可按来源 IP 或网段设置 TCP、UDP、目标端口以及直连、代理、阻断动作。分流解释会展示设备策略、大陆 IP 绕过和端口过滤等判断，Mihomo 有对应的实时连接时还会显示实际命中的规则。
+
+### DNS 解析
+
+岚桥使用两个 dnsproxy 实例，分别处理国内和国外解析。支持 DoH、DoT、DoQ、UDP、TCP 和 DNS Stamp，可单独配置引导 DNS、节点解析和备用上游。网页可设置普通、Fastest addr 或并行查询，也可调整缓存容量、乐观缓存和 TTL。
+
+### 维护与排障
+
+一键诊断可检查核心、监听端口、DNS、直连与代理出口，并导出结果。网页支持更新 Xray、Mihomo、subconverter 和 Geo 数据，转换模板与规则支持回退上一版。订阅、规则更新和备份可安排为定时任务，代理可设置开机延时。
 
 ## 下载与安装
 
-需要一台 **ARM64 或 AMD64 的 OpenWrt 系路由器**和一个持久挂载目录。透明代理依赖固件的 iptables 支持，TProxy 额外需要对应内核扩展及策略路由。只有 nftables/fw4 的固件需先核对兼容性。
+安装包适用于 **ARM64 或 AMD64 的 OpenWrt 系路由器**，建议安装到持久挂载盘。透明代理依赖固件提供 iptables 功能，TProxy 还需要相应内核扩展和策略路由。只有 nftables/fw4 的固件请先核对兼容性。
 
-| `uname -m` 输出 | 安装包 |
+| `uname -m` 输出 | 选择 |
 | --- | --- |
-| `aarch64` 或 `arm64` | [`LanBridge-0.3.2-arm64.tar.gz`](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-arm64.tar.gz) |
-| `x86_64` 或 `amd64` | [`LanBridge-0.3.2-amd64.tar.gz`](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-amd64.tar.gz) |
-| 上述两种架构，安装后在线下载组件 | [`LanBridge-0.3.2-no-core.tar.gz`](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-no-core.tar.gz) |
+| `aarch64` / `arm64` | [ARM64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-arm64.tar.gz) |
+| `x86_64` / `amd64` | [AMD64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-amd64.tar.gz) |
+| 上述两种架构，计划从网页下载组件 | [无核心安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-no-core.tar.gz) |
 
-上传对应的 `.tar.gz` 到路由器。解压后通过 SSH 以 root 执行安装器，后续操作在网页完成。完整命令、校验方法和迁移步骤见[部署使用说明](docs/installation.md)。
+下载后可用发布页的 `SHA256SUMS.txt` 校验。带核心的安装包已附运行组件，适合路由器暂时无法访问发布源时安装。无核心包可先打开管理网页，再在「工具与日志」点「在线下载匹配组件」。 [稳定版发布页](https://github.com/CierraRunisu/LanBridge/releases/latest)
 
-安装器会打印管理网址，默认使用路由器的 LAN 地址和 `8889` 端口。初始登录为 `admin / admin`，登录后请修改密码。安装只拉起管理网页。启动代理前，请导入有效的 Xray 节点，或用本地转换生成含有效节点和规则的 Mihomo 配置。
+1. 把对应的 `.tar.gz` 上传到路由器，解压后通过 SSH 以 root 执行 `install.sh`。 [完整安装命令](docs/installation.md#2-上传并安装)
+2. 打开安装器打印的局域网网址，默认端口 `8889`。初始登录为 `admin / admin`，登录后请修改密码。
+3. 在「节点与订阅」导入可用的 Xray 节点，或在「订阅转换」生成包含有效节点和规则的 Mihomo 配置。回到「概览」选择内核并手动启动代理。
 
-## 使用与维护
+首次安装只启动管理网页。重装或迁移前，可以在「配置备份与恢复」下载备份。备份含有订阅地址、节点凭据和管理员设置，请仅在你控制的设备间传递。 [备份与迁移说明](docs/installation.md)
 
-- 在「节点与订阅」维护 Xray 节点，在「订阅转换」管理 Mihomo 配置及模板。转换服务在本机运行，订阅地址会发送到对应订阅服务商以获取节点。
-- 在「工具与日志」检测上游发布、更新规则、运行网络诊断，或下载配置备份。向他人分享问题日志时，请删去订阅地址和节点凭据。
-- 遇到兼容问题时请提供岚桥版本、路由器架构、固件版本、所选内核和代理模式，以及脱敏日志。 [提交 Issue](https://github.com/CierraRunisu/LanBridge/issues)
+## 遇到问题
 
-## 许可证
+先在「工具与日志」运行网络诊断，或在「分流结果解释」输入要检查的域名、目标端口和来源设备。提交问题时请附上岚桥版本、设备架构、固件版本、内核和代理模式，以及能复现问题的步骤。请从日志中删去订阅网址、节点密码和管理凭据。 [提交 Issue](https://github.com/CierraRunisu/LanBridge/issues/new)
 
-岚桥源码采用 [GNU GPL v3](LICENSE)。安装包所含内核、面板和规则各自遵循上游许可。 [第三方组件与来源](THIRD_PARTY.md)
+## 开源与致谢
+
+岚桥源码采用 GNU GPL v3。独立发布的内核、面板、转换器和规则沿用各自的许可证。感谢 PassWall、fancyss 和 ShellCrash 提供实现参考。 [许可证](LICENSE) · [第三方组件与来源](THIRD_PARTY.md)
