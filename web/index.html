@@ -242,6 +242,17 @@
     <label><input id="dp-enabled" type="checkbox" style="width:auto"> 启用双 dnsproxy</label>
     <label class="f" for="dp-mode">解析方式</label>
     <select id="dp-mode"><option value="split">国内外分流</option><option value="remote">公网域名使用国外上游</option></select>
+    <div class="btns">
+      <label><input id="dp-allow-ipv6" type="checkbox" style="width:auto" checked onchange="syncDNSProxyOptions()"> 返回 IPv6 地址（AAAA）</label>
+      <label><input id="dp-allow-foreign-ipv6" type="checkbox" style="width:auto" checked> 国外解析返回 IPv6 地址</label>
+    </div>
+    <p class="muted">关闭总开关会过滤国内外的 AAAA 查询。只关闭国外选项时，按当前解析方式走国外上游的域名会被过滤。</p>
+    <label><input id="dp-edns-enabled" type="checkbox" style="width:auto" onchange="syncDNSProxyOptions()"> 启用 EDNS Client Subnet（ECS）</label>
+    <div class="grid2">
+      <div><label class="f" for="dp-domestic-edns-addr">国内 ECS 地址（可选）</label><input id="dp-domestic-edns-addr" maxlength="64" placeholder="IPv4 或 IPv6 地址" disabled></div>
+      <div><label class="f" for="dp-foreign-edns-addr">国外 ECS 地址（可选）</label><input id="dp-foreign-edns-addr" maxlength="64" placeholder="IPv4 或 IPv6 地址" disabled></div>
+    </div>
+    <p class="muted">填写地址后，上游可收到它的网络前缀。地址留空时由 dnsproxy 根据请求处理，路由器转发后通常只能看到本机来源。</p>
     <p class="muted">每行一个地址。支持 DNS 地址和端口、TCP、DoT、DoH、HTTP/3、DoQ 与 DNS Stamp。国外上游经当前内核的代理策略出站。</p>
     <div class="grid2">
       <div><label class="f" for="dp-domestic">国内 DNS</label><textarea id="dp-domestic" rows="4"></textarea></div>
@@ -1284,8 +1295,13 @@ function moveOverride(i,delta){const n=i+delta;if(n<0||n>=overrideRules.length)r
 function clearOverrideRules(){if(confirm('清空规则草稿？保存后才生效。')){overrideRules=[];renderOverrides();}}
 async function saveOverrides(){busy($('btn-save-ov'),async()=>{try{const d=await api({action:'save_mihomo_overrides',data:JSON.stringify({enabled:$('ov-enabled').checked,bypass_nodes:$('ov-bypass').checked,rules:overrideRules,extra_yaml:$('ov-extra').value})});$('ov-message').hidden=false;$('ov-message').textContent=d.msg;toast(d.msg,7000);}catch(e){$('ov-message').hidden=false;$('ov-message').textContent=e.message;toast('覆写未保存，请查看提示',7000);}});}
 async function loadMihomoDNS(){const d=await api({action:'get_mihomo_dns'});$('md-mode').value=d.mode;$('md-dom-source').value=d.domestic_source;$('md-rem-source').value=d.remote_source;$('md-dom').value=d.domestic;$('md-rem').value=d.remote;$('md-bootstrap').value=d.bootstrap;$('md-proxy').checked=d.proxy_remote!==false;}
-const dnsProxyFields={mode:'mode',domestic:'domestic',foreign:'foreign',bootstrap:'bootstrap','node-dns':'node_dns','upstream-mode':'upstream_mode','cache-size':'cache_size',min:'min_ttl',max:'max_ttl',stale:'stale_ttl','optimistic-max-age':'optimistic_max_age','domestic-fallback':'domestic_fallback','foreign-fallback':'foreign_fallback','domestic-timeout':'domestic_timeout','foreign-timeout':'foreign_timeout'};
+const dnsProxyFields={mode:'mode',domestic:'domestic',foreign:'foreign',bootstrap:'bootstrap','node-dns':'node_dns','upstream-mode':'upstream_mode','cache-size':'cache_size',min:'min_ttl',max:'max_ttl',stale:'stale_ttl','optimistic-max-age':'optimistic_max_age','domestic-fallback':'domestic_fallback','foreign-fallback':'foreign_fallback','domestic-timeout':'domestic_timeout','foreign-timeout':'foreign_timeout','domestic-edns-addr':'domestic_edns_addr','foreign-edns-addr':'foreign_edns_addr'};
+const dnsProxyChecks={enabled:'enabled',cache:'cache',optimistic:'optimistic','allow-ipv6':'allow_ipv6','allow-foreign-ipv6':'allow_foreign_ipv6','edns-enabled':'edns_enabled'};
 let savedDNSProxy={};
+function syncDNSProxyOptions(){
+  $('dp-allow-foreign-ipv6').disabled=!$('dp-allow-ipv6').checked;
+  for(const side of ['domestic','foreign']) $('dp-'+side+'-edns-addr').disabled=!$('dp-edns-enabled').checked;
+}
 function renderDNSProbeOptions(){
   const side=$('dp-test-side').value;
   const text=savedDNSProxy[side] || (side==='node_dns' ? savedDNSProxy.domestic : '') || '';
@@ -1307,8 +1323,9 @@ async function testDNSProxy(){
 }
 async function loadDNSProxy(){
   const d=await api({action:'get_dnsproxy'});
-  for(const [id,key] of Object.entries({enabled:'enabled',cache:'cache',optimistic:'optimistic'})) $('dp-'+id).checked=d[key];
-  for(const [id,key] of Object.entries(dnsProxyFields)) $('dp-'+id).value=d[key];
+  for(const [id,key] of Object.entries(dnsProxyChecks)) $('dp-'+id).checked=d[key] ?? id.startsWith('allow-');
+  syncDNSProxyOptions();
+  for(const [id,key] of Object.entries(dnsProxyFields)) $('dp-'+id).value=d[key] ?? '';
   savedDNSProxy=d;
   renderDNSProbeOptions();
   $('dp-status').textContent=d.installed?(d.enabled?(d.running?'双 dnsproxy 运行中。':'已选择双 dnsproxy，等待代理启动。'):'当前使用内核原有 DNS 设置。'):'路由器还未安装 dnsproxy。';
@@ -1321,7 +1338,7 @@ async function saveDNSProxy(){
   busy($('btn-dp'),async()=>{
     try {
       const data={};
-      for(const [id,key] of Object.entries({enabled:'enabled',cache:'cache',optimistic:'optimistic'})) data[key]=$('dp-'+id).checked;
+      for(const [id,key] of Object.entries(dnsProxyChecks)) data[key]=$('dp-'+id).checked;
       for(const [id,key] of Object.entries(dnsProxyFields)) data[key]=$('dp-'+id).value;
       if(!data.cache && data.optimistic) throw new Error('请先开启缓存，再开启乐观缓存');
       const d=await api({action:'save_dnsproxy',data:JSON.stringify(data)});

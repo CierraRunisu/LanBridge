@@ -47,7 +47,7 @@ end
 
 local function run()
     local query=packet(domain)
-    local d=M.validate(M.get(root))
+    local d=M.validate(root,M.get(root))
     local groups={domestic=d.domestic,foreign=d.foreign,bootstrap=d.bootstrap,
                   node_dns=d.node_dns~='' and d.node_dns or d.domestic,
                   domestic_fallback=d.domestic_fallback,foreign_fallback=d.foreign_fallback}
@@ -72,6 +72,9 @@ local function run()
     local seconds=math.min(foreign and d.foreign_timeout or d.domestic_timeout,8)
     local args={root..'/scripts/libs/dnsproxy-exec.lua',foreign and '61257' or '61256',dir..'/dnsproxy',
                 '-l','127.0.0.1','-p',tostring(port),'-u',address,'--timeout='..seconds..'s'}
+    if side~='bootstrap' then
+        for _,option in ipairs(M.edns_options(d,need)) do args[#args+1]=option end
+    end
     if foreign then
         args[#args+1]='-b'; args[#args+1]='127.0.0.1:15153'
     elseif side~='bootstrap' then

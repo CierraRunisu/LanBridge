@@ -9,7 +9,7 @@ local function run()
         return
     end
     if action=='get' then
-        local d = M.validate(M.get(root))
+        local d = M.validate(root,M.get(root))
         local dir = (runtime or '/tmp/LanBridge')..'/dnsproxy'
         local function alive(side)
             local pid = U.read(dir..'/'..side..'.pid'):match('^(%d+)%s*$')
@@ -17,11 +17,12 @@ local function run()
         end
         d.ok = true
         d.installed = U.fs.access(root..'/bin/dnsproxy','x')==true
-        d.running = not not (alive('domestic') and alive('foreign'))
+        d.running = not not (alive('domestic') and alive('foreign') and
+            (not M.use_foreign_hop(d) or alive('foreign_upstream')))
         return d
     end
     assert(action=='save', 'DNS 操作无效')
-    local d = M.validate(U.j.decode(io.read('*a')))
+    local d = M.validate(root,U.j.decode(io.read('*a')))
     if d.enabled then
         assert(U.fs.access(root..'/bin/dnsproxy','x'), '未安装 dnsproxy 组件')
         if d.mode=='split' then

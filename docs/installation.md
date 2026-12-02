@@ -1,4 +1,4 @@
-# 岚桥 0.4.0 部署与使用说明
+# 岚桥 0.4.1 部署与使用说明
 
 本包适用于 **ARM64（aarch64）或 AMD64（x86_64）的 OpenWrt 系路由器**。岚桥的透明代理目前使用 iptables，并依赖路由器固件及内核提供对应功能。TPROXY 模式还需要固件支持 TPROXY 和策略路由。只提供 nftables/fw4 或缺少对应内核扩展的固件，不能保证透明代理可用。
 
@@ -8,9 +8,9 @@
 
 | 架构或用途 | 文件 | 说明 |
 | --- | --- | --- |
-| aarch64 / arm64 | `LanBridge-0.4.0-arm64.tar.gz` | 含 ARM64 的 Xray、Mihomo、dnsproxy、yq 和本地 subconverter |
-| x86_64 / amd64 | `LanBridge-0.4.0-amd64.tar.gz` | 含 AMD64 的相同组件 |
-| 两种架构均可，想自行拉取组件 | `LanBridge-0.4.0-no-core.tar.gz` | 含网页管理运行环境、公共规则及本地面板。安装后到网页下载组件，需要联网 |
+| aarch64 / arm64 | `LanBridge-0.4.1-arm64.tar.gz` | 含 ARM64 的 Xray、Mihomo、dnsproxy、yq 和本地 subconverter |
+| x86_64 / amd64 | `LanBridge-0.4.1-amd64.tar.gz` | 含 AMD64 的相同组件 |
+| 两种架构均可，想自行拉取组件 | `LanBridge-0.4.1-no-core.tar.gz` | 含网页管理运行环境、公共规则及本地面板。安装后到网页下载组件，需要联网 |
 
 带核心的包包含 Xray 26.11.9、Mihomo v1.19.34、SubConverter-Extended v1.11.12、dnsproxy v0.86.0 和 yq v4.54.1，另附 mosdns v5.3.4 供旧配置兼容。归档里没有私人订阅、节点、备份或原路由器账号密码。初始管理账号由安装程序初始化。
 
@@ -24,7 +24,7 @@
 ```sh
 cd /mnt/your-disk
 mkdir lanbridge-install
-tar -xzf LanBridge-0.4.0-arm64.tar.gz -C lanbridge-install
+tar -xzf LanBridge-0.4.1-arm64.tar.gz -C lanbridge-install
 sh lanbridge-install/install.sh --check
 sh lanbridge-install/install.sh /mnt/your-disk/LanBridge
 ```
@@ -48,10 +48,18 @@ LANBRIDGE_WEB_PORT=8890 sh lanbridge-install/install.sh /mnt/your-disk/LanBridge
 
 - **Mihomo**（初始选择）｜在「订阅转换」中逐行填入订阅网址或受支持的节点链接，选择本地规则模板，生成并启用配置。回到概览启动，再打开本地 Zashboard 选择策略组。启动需要有效代理节点和分流规则。 已保存配置可在配置列表点「编辑 YAML」查看和校验完整文件。重新转换可能覆盖手动修改。展开「模板管理」可上传或粘贴自定义 INI、先校验，再保存到模板列表。自定义模板可在同处编辑、改名、下载和删除。
 - **Xray**｜在「节点与订阅」导入节点链接，或添加订阅并更新。确认节点库中已有可用节点，然后从概览切换到 Xray，选节点并启动。维护 Xray 节点库无需先切换模式。 编辑节点时按协议选择传输、安全和加密等选项。地址、密码和自定义参数可填写，保存失败时按字段提示修改。
-- **远程接入**｜可创建 VLESS、VMess、Trojan 或 Shadowsocks 入站，管理客户端和订阅。Xray 模式共用核心，Mihomo 模式使用独立 Xray 提供入站。新增配置默认先存草稿，从网页预览影响后再应用。 [远程接入说明](https://github.com/CierraRunisu/LanBridge/blob/v0.4.0/docs/remote-access.md)
+- **远程接入**｜可创建 VLESS、VMess、Trojan 或 Shadowsocks 入站，管理客户端和订阅。Xray 模式共用核心，Mihomo 模式使用独立 Xray 提供入站。新增配置默认先存草稿，从网页预览影响后再应用。 [远程接入说明](https://github.com/CierraRunisu/LanBridge/blob/v0.4.1/docs/remote-access.md)
 - **分流和 DNS**｜Xray 使用「Xray 自定义分流」和对应 DNS 配置。Mihomo 在转换后的配置上叠加「Mihomo 配置覆写」和策略组，并可在网页编辑内置 DNS 上游。端口过滤等透明代理设置由两种模式共用。新装默认启用两种内核共用的双 dnsproxy。透明代理可选 Redir（TCP）或 TProxy（TCP，可选 UDP）。
 - **更新和计划**｜「工具与日志」可查询官方最新发布的 Xray、Mihomo，也可手动更新 GeoIP、GeoSite、大陆 IP 绕过名单、大陆 DNS 域名名单和转换模板；本地转换规则可从同一页回退到上一版。同页的「subconverter 引擎更新」单独更新转换程序。已有转换服务运行时会短暂重启，现有转换模板保留。定时更新在「可视化任务管理」中按需启用并保存。核心更新选择最新发布，包含预发布版本。
 - **备份**｜更换设备或重装前下载配置备份。备份包含订阅、节点凭据和管理员设置，请仅在你控制的设备之间传递。恢复后用备份中的密码登录，网页地址和端口取当前设备的设置。
+
+### IPv6 解析与 ECS
+
+在「DNS 设置 → DNS 双实例」中配置，Xray 和 Mihomo 共用。
+
+- 关闭「返回 IPv6 地址（AAAA）」会过滤国内外的客户端 AAAA 查询。总开关开启时，关闭「国外解析返回 IPv6 地址」仅影响按当前模式走国外上游的域名。
+- 开启「EDNS Client Subnet（ECS）」后，可分别填写国内和国外 ECS 地址。使用单个 IPv4 或 IPv6 地址，上游可能收到该地址的网络前缀。留空时由 dnsproxy 按请求处理。
+- 点「保存 DNS 设置」应用。代理运行中保存会短暂重启服务。IPv6 流量是否由透明代理接管仍取决于原来的 IPv6 透明代理设置。
 
 ## 5. 常见问题
 

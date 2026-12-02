@@ -19,7 +19,7 @@ _lb_dp_alive() {
 lb_dnsproxy_stop() {
     local dp_dir dp_side dp_pid dp_wait
     dp_dir=$(_lb_dp_dir)
-    for dp_side in foreign domestic; do
+    for dp_side in foreign foreign_upstream domestic; do
         if _lb_dp_alive "$dp_side"; then
             dp_pid=$(cat "$dp_dir/$dp_side.pid")
             kill "$dp_pid" 2>/dev/null
@@ -38,15 +38,15 @@ lb_dnsproxy_stop() {
 }
 
 _lb_dp_launch() {
-    local dp_dir dp_side dp_uid dp_port dp_arg
+    local dp_dir dp_side dp_uid dp_port dp_host dp_arg
     dp_dir=$(_lb_dp_dir)
-    dp_side=$1; dp_uid=$2; dp_port=$3
-    set -- -l 127.0.0.1 -p "$dp_port" -u "$dp_dir/$dp_side.upstreams"
+    dp_side=$1; dp_uid=$2; dp_port=$3; dp_host=${4:-127.0.0.1}
+    set -- -l "$dp_host" -p "$dp_port" -u "$dp_dir/$dp_side.upstreams"
     set -- "$@" --timeout="$(cat "$dp_dir/$dp_side.timeout")"
     if [ -s "$dp_dir/$dp_side.fallback" ]; then
         set -- "$@" -f "$dp_dir/$dp_side.fallback"
     fi
-    while IFS= read -r dp_arg; do set -- "$@" "$dp_arg"; done <"$dp_dir/options"
+    while IFS= read -r dp_arg; do set -- "$@" "$dp_arg"; done <"$dp_dir/$dp_side.options"
     if [ "$dp_side" = domestic ]; then
         while IFS= read -r dp_arg; do set -- "$@" -b "$dp_arg"; done <"$dp_dir/bootstrap"
     else
@@ -57,8 +57,15 @@ _lb_dp_launch() {
         "$@" --output="$dp_dir/$dp_side.log"
 }
 
+_lb_dp_foreign_hop_ready() {
+    [ ! -f "$(_lb_dp_dir)/foreign_upstream.upstreams" ] && return 0
+    _lb_dp_alive foreign_upstream && netstat -lntu 2>/dev/null | awk '
+        $4=="127.0.0.2:15154" { if ($1=="tcp") tcp=1; if ($1=="udp") udp=1 }
+        END { exit !(tcp && udp) }'
+}
+
 lb_dnsproxy_start() {
-    local dp_dir dp_side dp_uid dp_wait dp_engine dp_file
+    local dp_dir dp_side dp_uid dp_wait dp_engine
     lb_dnsproxy_enabled || return 0
     dp_dir=$(_lb_dp_dir)
     [ -x "$CRASHDIR/bin/dnsproxy" ] || { logger "缺少 dnsproxy 组件" 31; return 1; }
@@ -78,24 +85,29 @@ lb_dnsproxy_start() {
     dp_engine=$(cfg_get proxy_engine)
     (
         umask 077
-        for dp_file in domestic.upstreams foreign.upstreams domestic.fallback foreign.fallback domestic.timeout foreign.timeout options bootstrap domestic.log foreign.log; do
-            rm -f "$dp_dir/$dp_file"
+        for dp_side in domestic foreign foreign_upstream; do
+            rm -f "$dp_dir/$dp_side.upstreams" "$dp_dir/$dp_side.fallback" \
+                "$dp_dir/$dp_side.timeout" "$dp_dir/$dp_side.options" "$dp_dir/$dp_side.log"
         done
+        rm -f "$dp_dir/options" "$dp_dir/bootstrap"
         lua "$CRASHDIR/scripts/libs/dnsproxy-command.lua" "$CRASHDIR" render "$dp_dir" "${TMPDIR:-/tmp/LanBridge}" "$dp_engine" || exit 1
-        for dp_side in domestic foreign; do
-            case "$dp_side" in domestic) dp_uid=61256;; foreign) dp_uid=61257;; esac
+        for dp_side in domestic foreign foreign_upstream; do
+            [ -f "$dp_dir/$dp_side.upstreams" ] || continue
+            case "$dp_side" in domestic) dp_uid=61256;; *) dp_uid=61257;; esac
             : >"$dp_dir/$dp_side.log"
             chown "$dp_uid:$dp_uid" "$dp_dir/$dp_side.upstreams" "$dp_dir/$dp_side.fallback" "$dp_dir/$dp_side.log" || exit 1
         done
     ) || return 1
-    if ! _lb_dp_launch domestic 61256 15153 || ! _lb_dp_launch foreign 61257 15154; then
+    if ! _lb_dp_launch domestic 61256 15153 ||
+       { [ -f "$dp_dir/foreign_upstream.upstreams" ] && ! _lb_dp_launch foreign_upstream 61257 15154 127.0.0.2; } ||
+       ! _lb_dp_launch foreign 61257 15154; then
         lb_dnsproxy_stop
         return 1
     fi
     dp_wait=0
     while [ "$dp_wait" -lt 8 ]; do
         if _lb_dp_alive domestic && _lb_dp_alive foreign &&
-           port_in_use 15153 && port_in_use 15154; then
+           port_in_use 15153 && port_in_use 15154 && _lb_dp_foreign_hop_ready; then
             logger "双 dnsproxy 已启动"
             return 0
         fi

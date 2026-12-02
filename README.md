@@ -41,6 +41,8 @@ Mihomo 的「模板管理」支持上传 `.ini` 或粘贴内容。自定义模�
 
 岚桥使用两个 dnsproxy 实例，分别处理国内和国外解析。支持 DoH、DoT、DoQ、UDP、TCP 和 DNS Stamp，可单独配置引导 DNS、节点解析和备用上游。网页可设置普通、Fastest addr 或并行查询，也可调整缓存容量、乐观缓存和 TTL。
 
+Xray 和 Mihomo 共用 IPv6 DNS 与 EDNS Client Subnet 设置。可以全局过滤 AAAA，或仅过滤走国外上游的 AAAA。ECS 默认关闭，开启后可为国内和国外上游分别指定发送的地址前缀。 [DNS 设置说明](docs/installation.md#ipv6-解析与-ecs)
+
 ### 维护与排障
 
 一键诊断可检查核心、监听端口、DNS、直连与代理出口，并导出结果。网页支持更新 Xray、Mihomo、subconverter 和 Geo 数据，转换模板与规则支持回退上一版。订阅、规则更新和备份可安排为定时任务，代理可设置开机延时。
@@ -51,9 +53,9 @@ Mihomo 的「模板管理」支持上传 `.ini` 或粘贴内容。自定义模�
 
 | `uname -m` 输出 | 选择 |
 | --- | --- |
-| `aarch64` / `arm64` | [ARM64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.0/LanBridge-0.4.0-arm64.tar.gz) |
-| `x86_64` / `amd64` | [AMD64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.0/LanBridge-0.4.0-amd64.tar.gz) |
-| 上述两种架构，计划从网页下载组件 | [无核心安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.0/LanBridge-0.4.0-no-core.tar.gz) |
+| `aarch64` / `arm64` | [ARM64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.1/LanBridge-0.4.1-arm64.tar.gz) |
+| `x86_64` / `amd64` | [AMD64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.1/LanBridge-0.4.1-amd64.tar.gz) |
+| 上述两种架构，计划从网页下载组件 | [无核心安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.1/LanBridge-0.4.1-no-core.tar.gz) |
 
 下载后可用发布页的 `SHA256SUMS.txt` 校验。带核心的安装包已附运行组件，适合路由器暂时无法访问发布源时安装。无核心包可先打开管理网页，再在「工具与日志」点「在线下载匹配组件」。 [稳定版发布页](https://github.com/CierraRunisu/LanBridge/releases/latest)
 

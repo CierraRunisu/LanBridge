@@ -38,8 +38,14 @@ local good,result=pcall(overlay.apply,root,data,target,arg[5]);if not good then 
 local policies=dofile(root..'/scripts/libs/device-policies.lua');local good,result=pcall(policies.mihomo,root,data,target);if not good then fail(tostring(result))end;data=result
 data.sniffer=data.sniffer or {};data.sniffer.enable=enabled('sniffing',true)
 local dnsproxy=dofile(root..'/scripts/libs/dnsproxy-policy.lua')
-if dnsproxy.get(root).enabled then
- data.dns={enable=true,listen='0.0.0.0:'..number('dns_port',1053),ipv6=data.ipv6,
+local dnsproxy_settings=dnsproxy.get(root)
+if dnsproxy_settings.enabled then
+ local dns_ipv6=dnsproxy_settings.allow_ipv6
+ if dns_ipv6==nil then dns_ipv6=data.ipv6 end
+ -- Mihomo also checks the global IPv6 capability before answering AAAA.
+ -- The IPv6 transparent proxy setting is still applied by the firewall.
+ data.ipv6=data.ipv6 or dns_ipv6
+ data.dns={enable=true,listen='0.0.0.0:'..number('dns_port',1053),ipv6=dns_ipv6,
   ['enhanced-mode']='redir-host', ['default-nameserver']={'127.0.0.1:'..dnsproxy.domestic_port},
   ['proxy-server-nameserver']={'udp://127.0.0.1:'..dnsproxy.domestic_port..'#DIRECT'},
   nameserver={'udp://127.0.0.1:'..dnsproxy.foreign_port..'#DIRECT'}}

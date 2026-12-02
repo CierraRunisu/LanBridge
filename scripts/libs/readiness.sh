@@ -12,8 +12,11 @@ if lb_dnsproxy_enabled;then
  lua - "$ROOT" <<'LUA' || exit 1
 local root=arg[1]
 local m=dofile(root..'/scripts/libs/dnsproxy-policy.lua')
-local ok,d=pcall(function() return m.validate(m.get(root)) end)
-if not ok then io.stderr:write('双 dnsproxy 设置无效，请在网页检查 DNS 设置\n');os.exit(1) end
+local ok,d=pcall(function() return m.validate(root,m.get(root)) end)
+if not ok then
+ io.stderr:write('双 dnsproxy 设置无效：',tostring(d):gsub('^.-:%d+: ',''),'\n')
+ os.exit(1)
+end
 if d.mode=='split' and not require('nixio.fs').access(m.cn_rules_path(root),'r') then
  io.stderr:write('缺少大陆 DNS 域名名单，请先从工具页更新\n');os.exit(1)
 end

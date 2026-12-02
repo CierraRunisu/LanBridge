@@ -13,7 +13,7 @@ for k,v in pairs({install_dir=dest,arch=arch,webui_enabled='ON',webui_port=port,
 local dns=root..'/configs/dnsproxy.json'
 if not U.fs.access(dns) then
  local policy=dofile(root..'/scripts/libs/dnsproxy-policy.lua')
- local settings=policy.validate(policy.get(root));settings.enabled=true
+ local settings=policy.validate(root,policy.get(root));settings.enabled=true
  U.save(dns,settings)
 end
 local function command(s)local p=assert(io.popen(s));local v=p:read('*a');p:close();return v:match('^%s*(.-)%s*$')end
