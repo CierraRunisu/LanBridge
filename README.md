@@ -47,15 +47,13 @@ Mihomo 的「模板管理」支持上传 `.ini` 或粘贴内容。自定义模�
 
 ## 下载与安装
 
-上方功能介绍对应 `main` 分支。下方下载链接指向已发布的 **v0.3.2 稳定版**，本次远程接入更新在源码分支中。
-
 安装包适用于 **ARM64 或 AMD64 的 OpenWrt 系路由器**，建议安装到持久挂载盘。透明代理依赖固件提供 iptables 功能，TProxy 还需要相应内核扩展和策略路由。只有 nftables/fw4 的固件请先核对兼容性。
 
 | `uname -m` 输出 | 选择 |
 | --- | --- |
-| `aarch64` / `arm64` | [ARM64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-arm64.tar.gz) |
-| `x86_64` / `amd64` | [AMD64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-amd64.tar.gz) |
-| 上述两种架构，计划从网页下载组件 | [无核心安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.3.2/LanBridge-0.3.2-no-core.tar.gz) |
+| `aarch64` / `arm64` | [ARM64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.0/LanBridge-0.4.0-arm64.tar.gz) |
+| `x86_64` / `amd64` | [AMD64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.0/LanBridge-0.4.0-amd64.tar.gz) |
+| 上述两种架构，计划从网页下载组件 | [无核心安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.0/LanBridge-0.4.0-no-core.tar.gz) |
 
 下载后可用发布页的 `SHA256SUMS.txt` 校验。带核心的安装包已附运行组件，适合路由器暂时无法访问发布源时安装。无核心包可先打开管理网页，再在「工具与日志」点「在线下载匹配组件」。 [稳定版发布页](https://github.com/CierraRunisu/LanBridge/releases/latest)
 
