@@ -193,7 +193,11 @@ esac
 if [ "$_action" = login ]; then
     _login_pw=$(qget password)
     _login_user=$(qget username admin)
-    _login_key=$(printf '%s' "${REMOTE_ADDR:-local}" | tr -cd 'a-zA-Z0-9.:_' | tr ':' '_')
+    _login_address=${REMOTE_ADDR:-local}
+    if [ "${LB_WEB_GATEWAY:-0}" = 1 ] && [ "$_login_address" = 127.0.0.1 ];then
+        case "${HTTP_X_REAL_IP:-}" in ''|*[!0-9a-fA-F.:]*) ;;*) _login_address=$HTTP_X_REAL_IP;;esac
+    fi
+    _login_key=$(printf '%s' "$_login_address" | tr -cd 'a-zA-Z0-9.:_' | tr ':' '_')
     mkdir -p "$TMPDIR/web-sessions"
     _login_fail="$TMPDIR/web-sessions/fail-$_login_key"
     _login_count=0
@@ -247,6 +251,34 @@ case "$_action" in
         ;;
 esac
 case "$_action" in
+    get_three_x_console)
+        _out=$(/bin/sh "$CRASHDIR/scripts/libs/three-x-runtime.sh" entry "$(qget section)" 2>&1) || json_err "$_out"
+        json_result "$_out"
+        ;;
+    get_remote_access|get_remote_credentials|diagnose_remote_access)
+        case "$_action" in
+            get_remote_access) _remote_command=get;;
+            get_remote_credentials) _remote_command=keys;;
+            diagnose_remote_access) _remote_command=diagnose;;
+        esac
+        _out=$(lua "$CRASHDIR/scripts/libs/remote-access.lua" "$CRASHDIR" "$_remote_command" "$(qget protocol)" "$(qget method)" 2>&1) || json_err "$_out"
+        json_result "$_out"
+        ;;
+    preview_remote_access|save_remote_access|reset_remote_usage)
+        _webops_lock
+        case "$_action" in
+            preview_remote_access) _remote_op=remote-preview;;
+            save_remote_access) _remote_op=remote-save;;
+            *) _remote_op=remote-reset-usage;;
+        esac
+        if _out=$(printf '%s' "$(qget data)" | NO_COLOR=1 /bin/sh "$CRASHDIR/scripts/start.sh" "$_remote_op" "$(qget token)" "$(qget revision)" 2>&1); then
+            if [ "$_remote_op" = remote-preview ];then json_result "$_out";else
+                printf '%s\n' "$_out" | tail -n 1 | tr -d '\n' | lua "$CRASHDIR/scripts/libs/json-text.lua" msg
+            fi
+        else
+            printf '%s' "$_out" | lua "$CRASHDIR/scripts/libs/json-text.lua" error
+        fi
+        ;;
     get_mihomo_groups)
         lua "$CRASHDIR/scripts/libs/groups-command.lua" "$CRASHDIR" get
         ;;
@@ -328,7 +360,7 @@ case "$_action" in
         _target=$(qget engine)
         case "$_target" in xray|mihomo) ;;*) json_err "内核模式无效";;esac
         /bin/sh "$CRASHDIR/scripts/start.sh" switch "$_target" >"$LB_TMPDIR/engine-switch.log" 2>&1 || json_err "切换未完成，已尝试恢复原模式。请查看工具页的内核切换日志。"
-        json_ok ',"msg":"内核已切换；另一个代理内核已停止"'
+        json_ok ',"msg":"透明代理内核已切换"'
         ;;
     start_local_converter)
         _webops_lock

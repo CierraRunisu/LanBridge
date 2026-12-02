@@ -275,7 +275,11 @@ _gen_outbounds() {
     NODE_DNSPROXY_USE_IP=
     if lb_dnsproxy_enabled; then NODE_DNSPROXY_USE_IP=1; fi
     export NODE_MARK_DEC NODE_DNSPROXY_USE_IP
-    for _id in $( { config_node_ids;lua "$CRASHDIR/scripts/libs/device-policies.lua" "$CRASHDIR" ids; } | sort -u); do
+    _remote_node_ids=''
+    if ! /bin/sh "$CRASHDIR/scripts/libs/three-x-runtime.sh" enabled;then
+        _remote_node_ids=$(lua "$CRASHDIR/scripts/libs/remote-access.lua" "$CRASHDIR" node-ids "${LB_REMOTE_CANDIDATE:-}") || return 1
+    fi
+    for _id in $( { config_node_ids;lua "$CRASHDIR/scripts/libs/device-policies.lua" "$CRASHDIR" ids;printf '%s\n' "$_remote_node_ids"; } | sort -u); do
         _ob=$(node_outbound_json "$_id") || {
             unset NODE_MARK_DEC
             err "生成节点 $_id 出站配置失败"
@@ -521,7 +525,7 @@ config_generate() {
     [ -z "$_valid_ids" ] && { err "没有有效节点可用于生成配置"; return 1; }
 
     _tmp="$_out.tmp.$$"
-    {
+    (
         printf '{\n'
         case "$log_level" in
             debug|info|warning|error|none) _ll=$log_level ;;
@@ -531,17 +535,22 @@ config_generate() {
         _gen_api
         _gen_dns
         _gen_inbounds
-        _gen_outbounds
+        _gen_outbounds || { rm -f "$_of"; return 1; }
         printf ',\n'
         _gen_routing
         _gen_observatory
         printf '\n}\n'
-    } >"$_tmp" 2>"$TMPDIR/.config_err.$$" || {
+    ) >"$_tmp" 2>"$TMPDIR/.config_err.$$" || {
         err "配置生成失败：$(cat "$TMPDIR/.config_err.$$" 2>/dev/null)"
         rm -f "$_tmp" "$TMPDIR/.config_err.$$"
         return 1
     }
     rm -f "$TMPDIR/.config_err.$$"
+    if ! /bin/sh "$CRASHDIR/scripts/libs/three-x-runtime.sh" enabled &&
+       ! (umask 077; lua "$CRASHDIR/scripts/libs/remote-access.lua" "$CRASHDIR" augment "$_tmp" "${LB_REMOTE_CANDIDATE:-}"); then
+        rm -f "$_tmp"
+        return 1
+    fi
     mv -f "$_tmp" "$_out" || { rm -f "$_tmp"; return 1; }
     chmod 600 "$_out" 2>/dev/null
     logger "已生成 Xray 配置：$_out（模式 $redir_mode，节点 $(echo "$_ids" | tr '\n' ' ')）"

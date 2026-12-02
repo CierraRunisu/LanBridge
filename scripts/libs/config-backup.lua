@@ -15,7 +15,8 @@ webui_token
 ]]):gmatch('%S+') do main_keys[key]=true end
 local config_files={
  ['lanbridge.conf']=true, ['dns_hosts.list']=true, ['dnsproxy.json']=true, mac=true, ip_filter=true, ['web-tasks.json']=true,
- ['device-policies.json']=true, ['sub-filters.json']=true, ['task/cron']=true, ['rules/custom.list']=true,
+ ['device-policies.json']=true, ['remote-access.json']=true, ['remote-usage.json']=true,
+ ['sub-filters.json']=true, ['task/cron']=true, ['rules/custom.list']=true,
  ['mihomo/active-profile']=true, ['mihomo/controller.secret']=true,
  ['mihomo/dns.json']=true, ['mihomo/overrides.json']=true,
  ['mihomo/conversion-filter.json']=true, ['mihomo/update-preview.json']=true
@@ -135,7 +136,7 @@ local function run()
   local success,why=pcall(function()
    if running then assert(os.execute('sh '..U.q(root..'/scripts/start.sh')..' stop >/tmp/LanBridge/restore.log 2>&1')==0,'停止代理失败')end
    assert(U.fs.rename(root..'/configs',old));assert(U.fs.rename(stage..'/configs',root..'/configs'));swapped=true
-   for _,f in ipairs({'web_env.sh','dns.state','installation.json','lanbridge.conf.example'})do if U.fs.access(old..'/'..f)then U.write(root..'/configs/'..f,U.read(old..'/'..f))end end
+   for _,f in ipairs({'web_env.sh','dns.state','installation.json','lanbridge.conf.example','three-x-ui.json'})do if U.fs.access(old..'/'..f)then U.write(root..'/configs/'..f,U.read(old..'/'..f))end end
    for _,n in ipairs({'GeoIP.dat','GeoSite.dat'})do local p=root..'/configs/mihomo/'..n;U.fs.unlink(p);assert(U.fs.symlink(root..'/geo/'..n:lower(),p))end
    if not U.fs.access(root..'/configs/mihomo/ui')then assert(U.fs.symlink(root..'/web/zashboard',root..'/configs/mihomo/ui'))end
    U.fs.unlink(converter..'/current.restore-new');assert(U.fs.symlink(target,converter..'/current.restore-new'));assert(U.fs.rename(converter..'/current.restore-new',converter..'/current'))

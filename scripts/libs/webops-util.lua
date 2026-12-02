@@ -1,7 +1,18 @@
 local U={};U.j=require('cjson');U.fs=require('nixio.fs')
 function U.read(p)local f=io.open(p,'rb');if not f then return ''end;local s=f:read('*a');f:close();return s end
 function U.mkdir(p)if not U.fs.access(p)then assert(U.fs.mkdir(p,'700'),'无法创建目录：'..p)end end
-function U.write(p,s)local f=assert(io.open(p..'.new','wb'));assert(f:write(s));f:close();U.fs.chmod(p..'.new','600');assert(U.fs.rename(p..'.new',p))end
+function U.write(p,s)
+ local temp=p..'.new'
+ local f=assert(io.open(temp,'wb'))
+ local written,write_error=f:write(s)
+ local closed,close_error=f:close()
+ if not written or not closed then
+  U.fs.unlink(temp)
+  error(write_error or close_error or '写入文件失败')
+ end
+ U.fs.chmod(temp,'600')
+ assert(U.fs.rename(temp,p))
+end
 function U.load(p,d)local s=U.read(p);if s==''then return d end;return U.j.decode(s)end
 function U.save(p,d)U.write(p,U.j.encode(d))end
 function U.conf(p)local d={};for k,v in U.read(p):gmatch("([%w_]+)='([^\r\n]*)'")do d[k]=v end;return d end
@@ -23,7 +34,7 @@ function U.ip(s)
  if type(s)~='string'then return nil end;local a,b=s:match('^([^/]+)/(%d+)$');a=a or s;local out={};local fam=4
  if a:find(':',1,true)then
   fam=6;if a:find('[^%x:]')or a:find(':::')then return nil end
-  local l,h=a:match('^(.-)::(.-)$');local function parts(x)local t={};for v in x:gmatch('[^:]+')do if #v>4 then return nil end;t[#t+1]=tonumber(v,16)end;return t end
+  local l,h=a:match('^(.-)::(.-)$');local function parts(x)if x:sub(1,1)==':'or x:sub(-1)==':'or x:find('::',1,true)then return nil end;local t={};for v in x:gmatch('[^:]+')do if #v>4 then return nil end;t[#t+1]=tonumber(v,16)end;return t end
   if l then local x,y=parts(l),parts(h);if not x or not y or #x+#y>=8 then return nil end;for _,v in ipairs(x)do out[#out+1]=v end;for i=1,8-#x-#y do out[#out+1]=0 end;for _,v in ipairs(y)do out[#out+1]=v end
   else out=parts(a);if not out or #out~=8 or a:sub(1,1)==':'or a:sub(-1)==':'then return nil end end
  else

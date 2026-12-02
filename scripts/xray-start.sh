@@ -170,6 +170,11 @@ case "${1:-start}" in
     config)
         config_generate && core_test "$CORE_CONF"
         ;;
+    config-preview)
+        [ -n "$2" ] && [ -f "$3" ] || exit 1
+        LB_REMOTE_CANDIDATE=$3
+        config_generate "$2" && core_test "$2"
+        ;;
     *)
         err "未知指令：$1（可用：start/stop/restart/status/debug/init/watchdog/config）"
         exit 1

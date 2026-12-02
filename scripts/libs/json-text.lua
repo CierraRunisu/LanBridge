@@ -1,1 +1,5 @@
-local j=require('cjson');local d={ok=true};d[arg[1] or 'content']=io.read('*a');io.write(j.encode(d))
+local json = require('cjson')
+local field = arg[1] or 'content'
+local result = {ok=field ~= 'error'}
+result[field] = io.read('*a')
+io.write(json.encode(result))

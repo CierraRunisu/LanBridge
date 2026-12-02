@@ -152,6 +152,10 @@ service_start() {
         return 0
     fi
     mkdir -p "$TMPDIR" "$LOG_DIR"
+    if /bin/sh "$CRASHDIR/scripts/libs/three-x-runtime.sh" enabled;then
+        /bin/sh "$CRASHDIR/scripts/libs/three-x-runtime.sh" start xray "$CORE_CONF"
+        return $?
+    fi
     logger "启动 Xray 核心（pid 文件：$CORE_PID）"
     rm -f "$CORE_PID"
     (
@@ -195,6 +199,9 @@ service_start() {
 }
 
 service_stop() {
+    if /bin/sh "$CRASHDIR/scripts/libs/three-x-runtime.sh" enabled;then
+        /bin/sh "$CRASHDIR/scripts/libs/three-x-runtime.sh" stop || return 1
+    fi
     _pid=$(service_pid)
     if [ -z "$_pid" ]; then
         rm -f "$CORE_PID"

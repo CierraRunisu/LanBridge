@@ -82,6 +82,16 @@
     #clock { display:none; }
     .page-intro h1 { font-size:20px; }
   }
+  .remote-scroll { overflow-x:auto; margin-top:14px; }
+  .remote-table { width:100%; border-collapse:collapse; font-size:13px; }
+  .remote-table th, .remote-table td { padding:9px 7px; border-bottom:1px solid var(--border); text-align:left; vertical-align:top; }
+  .remote-table th { color:var(--muted); white-space:nowrap; }
+  .remote-table th button { color:inherit; background:transparent; padding:0; font-weight:inherit; }
+  .remote-table td:not(:first-child) { white-space:nowrap; }
+  .remote-table .remote-detail { padding:12px; white-space:normal; background:var(--bg); }
+  .remote-detail .ops { white-space:normal; }
+  #remote-editor fieldset { border:1px solid var(--border); border-radius:8px; margin:12px 0; padding:10px 14px; min-width:0; }
+  #remote-editor legend { color:#bad5ea; padding:0 6px; }
 #node-edit-dialog [hidden]{display:none!important}
 #node-edit-dialog [aria-invalid="true"]{border-color:#ff7777}
 </style>
@@ -106,6 +116,7 @@
 <nav class="sidebar" id="page-nav" aria-label="面板导航">
   <button data-target="overview" onclick="showPage('overview')">概览</button>
   <button data-target="nodes" onclick="showPage('nodes')">Xray 节点与订阅</button>
+  <button data-target="remote" onclick="showPage('remote')">远程接入</button>
   <button data-target="proxy" onclick="showPage('proxy')">代理与分流</button>
   <button data-target="dns" onclick="showPage('dns')">DNS 设置</button>
   <button data-target="conversion" onclick="showPage('conversion')">订阅转换与规则</button>
@@ -121,7 +132,7 @@
 
   <div class="card" id="engine-card">
     <h2>内核模式：二选一</h2>
-    <p class="muted">Xray 与 Mihomo 只运行一个代理内核。切换会短暂重新连接；候选配置未通过校验时保留原模式。</p>
+    <p class="muted">透明代理由所选内核接管。启用远程接入时，Mihomo 模式另由 Xray 监听远程入站。切换期间连接会短暂重连。</p>
     <div class="grid2"><div><label class="f" for="engine-mode">选择内核</label><select id="engine-mode"><option value="xray">Xray 模式</option><option value="mihomo">Mihomo 模式</option></select></div><div><label class="f">当前运行情况</label><p id="engine-state">正在读取…</p></div></div>
     <div class="btns"><button class="green" id="btn-engine" onclick="switchEngine()">切换并启动所选模式</button><button class="gray" onclick="openZashboard()">打开本地 Zashboard</button></div>
     <p class="muted"><b>Mihomo 配置来源：</b>仅使用本地 subconverter 生成的配置与规则。请在“订阅转换与规则”填写订阅或节点链接。</p>
@@ -338,6 +349,61 @@
 
 
 
+  <div class="card" id="remote-card" data-page="remote">
+    <h2>远程接入</h2>
+    <p id="remote-state" class="muted" aria-live="polite"></p>
+    <label><input type="checkbox" id="remote-enabled" style="width:auto"> 随透明代理服务启动远程接入</label>
+    <div class="btns">
+      <button class="gray" type="button" onclick="openRemoteEditor()">新增入站</button>
+      <button class="gray" type="button" onclick="showPage('remoteClients')">全部客户端</button>
+      <button class="gray" type="button" onclick="showPage('remoteGroups')">分组</button>
+      <button class="gray" type="button" onclick="loadRemoteAccess().catch(e=>toast(e.message))">刷新流量</button>
+      <button class="gray" id="btn-remote-diagnose" type="button" onclick="openRemoteDiagnostics()">入站诊断 / WAN 地址</button>
+      <button class="gray" id="btn-remote-discard" hidden type="button" onclick="discardRemoteDraft()">放弃草稿</button>
+      <button class="green" id="btn-remote-save" type="button" onclick="saveRemoteAccess()">预览并应用</button>
+    </div>
+    <label class="f">搜索入站<input id="remote-inbound-search" placeholder="备注、端口、协议、客户端" oninput="renderRemoteList()"></label>
+    <div id="remote-list" class="remote-scroll" tabindex="0" aria-label="远程入站表"></div>
+    <p class="muted">仅局域网模式监听路由器 LAN IPv4。要监听 IPv6，请选择「自定义监听」并指定路由器的 IPv6 地址；外网访问还需要 OpenWrt 防火墙放行对应端口。</p>
+  </div>
+  <div class="card" data-page="remoteClients">
+    <h2>客户端</h2>
+    <div class="grid2">
+      <label class="f">搜索名称或备注<input id="remote-account-search" oninput="renderRemoteManagement()"></label>
+      <label class="f">按分组筛选<select id="remote-account-filter" onchange="renderRemoteManagement()"></select></label>
+    </div>
+    <div class="btns">
+      <button class="gray" onclick="showPage('remote')">返回入站</button>
+      <button class="gray" onclick="editRemoteAccount()">新增客户端</button>
+      <button class="gray" onclick="bulkRemoteCreate()">批量新增</button>
+      <button class="gray" onclick="selectVisibleRemoteAccounts()">选中筛选结果</button>
+      <button class="green" onclick="saveRemoteAccess()">校验并应用</button>
+    </div>
+    <div class="grid2">
+      <label class="f">批量操作<select id="remote-account-operation" onchange="renderRemoteBulkTarget()">
+        <option value="enable">启用</option><option value="disable">停用</option>
+        <option value="attach">绑定入站</option><option value="detach">解除入站</option>
+        <option value="group">加入分组</option><option value="ungroup">移出分组</option>
+        <option value="renew">批量调整额度 / 到期</option><option value="reset">重置流量</option><option value="delete">删除</option>
+      </select></label>
+      <label id="remote-bulk-target-label" class="f" hidden><span id="remote-bulk-target-text"></span><select id="remote-bulk-target"></select></label>
+    </div>
+    <div class="btns">
+      <button class="gray" onclick="applyRemoteBulk()">执行所选操作</button>
+      <button class="gray" onclick="loadRemoteAccess().catch(e=>toast(e.message))">刷新流量</button>
+    </div>
+    <div id="remote-accounts-list"></div>
+  </div>
+  <div class="card" data-page="remoteGroups">
+    <h2>客户端分组</h2>
+    <div class="btns">
+      <button class="gray" onclick="showPage('remote')">返回入站</button>
+      <button class="gray" onclick="editRemoteGroup()">新建分组</button>
+      <button class="green" onclick="saveRemoteAccess()">校验并应用</button>
+    </div>
+    <div id="remote-groups-list"></div>
+  </div>
+
   <div class="card" id="local-converter-card">
     <h2>本地订阅转换与规则</h2>
     <p class="muted">调用硬盘上独立运行的 subconverter（本机25500），并使用 subconverter-local 中已下载的规则模板与规则资源。订阅网址不会发送给第三方转换网站。</p>
@@ -538,6 +604,129 @@
   <p id="profile-yaml-error" role="alert" class="bad"></p>
   <div class="btns"><button class="green" id="btn-profile-yaml-save" onclick="saveProfileYaml()">校验并保存</button><button class="gray" onclick="$('profile-yaml-dialog').close()">取消</button></div>
 </dialog>
+<dialog id="remote-editor" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(850px,90vw);max-height:85vh">
+  <form id="remote-editor-form" autocomplete="off">
+    <h2 id="remote-editor-title">编辑入站</h2>
+    <fieldset><legend>基础</legend><div class="grid2">
+      <label class="f">备注<input id="remote-name" required maxlength="120"></label>
+      <label class="f">监听端口<input id="remote-port" type="number" min="1" max="65535" required></label>
+      <label class="f">协议<select id="remote-protocol"></select></label>
+      <label class="f">访问范围<select id="remote-scope"><option value="lan">仅局域网（路由器 LAN IPv4）</option><option value="wan">自定义监听 / LAN + WAN</option></select></label>
+      <label class="f" id="remote-listen-choice">自定义监听地址<input id="remote-listen" placeholder="IPv4 或 IPv6；留空为 0.0.0.0" maxlength="80"></label>
+      <label class="f">出站策略<select id="remote-outbound"><option value="follow">跟随当前内核分流</option><option value="direct">直连</option><option value="node">指定 Xray 节点</option></select></label>
+      <label class="f" id="remote-node-choice" hidden>Xray 节点<select id="remote-node"></select></label>
+      <label class="f">流量配额（GiB，0 为不限）<input id="remote-inbound-quota" type="number" min="0" step="any"></label>
+      <label class="f">到期时间（空为不限）<input id="remote-inbound-expiry" type="datetime-local" step="1"></label>
+      <label><input type="checkbox" id="remote-ipv4" style="width:auto"> Xray 直连时优先使用 IPv4</label>
+      <label><input type="checkbox" id="remote-inbound-enabled" style="width:auto"> 启用此入站</label>
+    </div></fieldset>
+    <fieldset id="remote-protocol-options"><legend>协议</legend><div class="grid2">
+      <label class="f" data-remote-proto="shadowsocks">入站加密方式<select id="remote-method"></select></label>
+      <label class="f" id="remote-ss-key">服务端密钥<input id="remote-password" type="password"></label>
+      <label class="f" data-remote-proto="shadowsocks">网络<select id="remote-udp-network"><option value="tcp,udp">TCP + UDP</option><option value="tcp">仅 TCP</option><option value="udp">仅 UDP</option></select></label>
+    </div></fieldset>
+    <fieldset id="remote-stream"><legend>传输与安全</legend>
+      <div class="grid2">
+        <label class="f">传输方式<select id="remote-transport"><option value="raw">TCP (RAW)</option><option value="ws">WebSocket</option><option value="grpc">gRPC</option><option value="xhttp">XHTTP</option><option value="httpupgrade">HTTPUpgrade</option><option value="kcp">mKCP</option></select></label>
+        <label class="f">传输安全<select id="remote-security"><option value="none">无</option><option value="tls">TLS</option><option value="reality">REALITY</option></select></label>
+      </div>
+      <label class="f">高级传输参数（Xray JSON 对象）<textarea id="remote-transport-options" rows="3" spellcheck="false"></textarea></label>
+      <p class="muted" id="remote-reality-notice" hidden></p>
+      <div class="grid2" id="remote-tls">
+        <label class="f">证书路径<input id="remote-certificate" placeholder="路由器绝对路径"></label>
+        <label class="f">证书私钥路径<input id="remote-certificate-key" placeholder="路由器绝对路径"></label>
+        <label class="f">分享用 SNI<input id="remote-tls-name"></label>
+      </div>
+      <div class="grid2" id="remote-reality">
+        <label class="f">Reality 目标<input id="remote-target" placeholder="www.example.com:443"></label>
+        <label class="f">SNI（逗号分隔）<input id="remote-server-names" placeholder="www.example.com"></label>
+        <label class="f">Reality 私钥<input id="remote-private-key" type="password"></label>
+        <label class="f">Reality 公钥（分享用）<input id="remote-public-key" placeholder="留空时由私钥自动推导"></label>
+        <label class="f">Short ID（逗号分隔）<input id="remote-short-ids"></label>
+      </div>
+    </fieldset>
+    <button type="button" class="gray sm" id="btn-remote-keys">生成服务端密钥</button>
+    <fieldset><legend>嗅探</legend>
+      <label><input type="checkbox" id="remote-sniff-enabled" style="width:auto"> 启用嗅探</label>
+      <label><input type="checkbox" id="remote-sniff-route" style="width:auto"> 仅用于分流</label>
+      <label class="f">嗅探目标（多选）<select id="remote-sniff-dest" multiple size="4"><option>http</option><option>tls</option><option>quic</option><option>fakedns</option></select></label>
+    </fieldset>
+    <fieldset id="remote-clients-box"><legend>客户端</legend>
+      <div id="remote-clients"></div>
+      <div class="btns"><button type="button" class="gray" id="remote-client-add">新增客户端</button><label class="f">或从已有客户端绑定<select id="remote-client-pick"></select></label></div>
+    </fieldset>
+    <p id="remote-editor-error" class="bad" role="alert"></p>
+    <div class="btns">
+      <button type="submit" class="green">保存到草稿</button>
+      <button type="button" class="gray" onclick="$('remote-editor').close()">取消</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="remote-diagnostics" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(780px,90vw);max-height:85vh">
+  <h2>入站诊断与 WAN 地址</h2>
+  <p class="muted">检查已保存配置与本机监听套接字，不验证协议认证、上游 NAT、防火墙放行或公网可达性。公网连通性请用外部网络实测。</p>
+  <div id="remote-diagnostics-result" aria-live="polite"></div>
+  <div class="btns"><button class="gray" type="button" onclick="refreshRemoteDiagnostics()">刷新</button><button class="gray" type="button" onclick="$('remote-diagnostics').close()">关闭</button></div>
+</dialog>
+<dialog id="remote-apply-review" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(780px,90vw);max-height:85vh">
+  <form method="dialog">
+    <h2>应用前检查</h2>
+    <p id="remote-apply-impact" aria-live="polite"></p>
+    <p id="remote-apply-wan" class="warn" hidden>将新增或改变可面向 WAN 的监听范围；本操作不会自动放行路由器防火墙。</p>
+    <ul id="remote-apply-changes"></ul>
+    <div class="btns"><button class="gray" value="cancel" autofocus>返回草稿</button><button id="remote-apply-confirm" class="green" value="apply">确认应用</button></div>
+  </form>
+</dialog>
+<dialog id="remote-share" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(720px,90vw)">
+  <h2>节点链接</h2>
+  <label class="f">客户端连接地址<input id="remote-share-host" placeholder="域名、IPv4 或 IPv6" oninput="renderRemoteShare()"></label>
+  <div id="remote-share-wan" hidden>
+    <label class="f">路由器检测到的地址<select id="remote-share-wan-choice"></select></label>
+    <div class="btns"><button class="gray sm" id="remote-share-use-wan" type="button" onclick="useRemoteWanAddress()">用作本次分享地址</button></div>
+    <p id="remote-share-wan-note" class="muted"></p>
+  </div>
+  <label class="f">用户<select id="remote-share-user" onchange="renderRemoteShare()"></select></label>
+  <label class="f">分享链接<textarea id="remote-share-link" rows="3" readonly onclick="this.select()"></textarea></label>
+  <img id="remote-share-qr" alt="节点链接二维码" style="max-width:min(100%,320px);height:auto" hidden>
+  <div class="btns"><button type="button" class="gray" onclick="$('remote-share').close()">关闭</button></div>
+</dialog>
+<dialog id="remote-account-dialog" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(760px,90vw)">
+  <form id="remote-account-form">
+    <h2 id="remote-account-title">编辑客户端</h2>
+    <div class="grid2">
+      <label class="f">名称<input id="remote-account-name" maxlength="100" required></label>
+      <label class="f">备注<input id="remote-account-note" maxlength="240"></label>
+      <label class="f">流量配额（GiB，0 为不限）<input id="remote-account-quota" type="number" min="0" step="any"></label>
+      <label class="f">到期时间（空为不限）<input id="remote-account-expiry" type="datetime-local" step="1"></label>
+    </div>
+    <label class="f">分组<select id="remote-account-groups" multiple size="4"></select></label>
+    <label><input type="checkbox" id="remote-account-enabled" style="width:auto">启用该客户端</label>
+    <label class="f">WAN 分享地址<input id="remote-account-host" placeholder="域名、IPv4 或 IPv6"></label>
+    <label><input type="checkbox" id="remote-account-token" style="width:auto">生成客户端订阅地址</label>
+    <div class="btns"><button class="green" type="submit">保存到草稿</button><button class="gray" type="button" onclick="$('remote-account-dialog').close()">取消</button></div>
+  </form>
+</dialog>
+<dialog id="remote-group-dialog" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(760px,90vw)">
+  <form id="remote-group-form">
+    <h2>编辑分组</h2>
+    <label class="f">分组名称<input id="remote-group-name" required maxlength="80"></label>
+    <label class="f">备注<input id="remote-group-note" maxlength="240"></label>
+    <label class="f">默认分享地址<input id="remote-group-host" placeholder="域名、IPv4 或 IPv6"></label>
+    <label><input type="checkbox" id="remote-group-token" style="width:auto">生成分组订阅地址</label>
+    <label class="f">成员<select id="remote-group-members" multiple size="7"></select></label>
+    <div class="btns"><button class="green" type="submit">保存到草稿</button><button class="gray" type="button" onclick="$('remote-group-dialog').close()">取消</button></div>
+  </form>
+</dialog>
+<dialog id="remote-bulk-dialog" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(680px,90vw)">
+  <form id="remote-bulk-form">
+    <h2 id="remote-bulk-title"></h2>
+    <label class="f" id="remote-bulk-names-label">客户端名称（每行一个）<textarea id="remote-bulk-names" rows="5"></textarea></label>
+    <label class="f">流量配额（GiB，空为沿用，0 为不限）<input id="remote-bulk-quota" type="number" min="0" step="0.01"></label>
+    <label class="f">到期时间<input id="remote-bulk-expiry" type="datetime-local"></label>
+    <label><input type="checkbox" id="remote-bulk-clear-expiry" style="width:auto">清除到期限制</label>
+    <div class="btns"><button type="submit" class="green">保存到草稿</button><button type="button" class="gray" onclick="$('remote-bulk-dialog').close()">取消</button></div>
+  </form>
+</dialog>
 <dialog id="node-edit-dialog" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(800px,90vw);max-height:85vh"><h2>编辑 Xray 节点</h2><p class="muted">字段随协议、传输方式和安全设置显示。订阅更新可能覆盖手动修改。</p><p id="node-edit-error" role="alert" style="color:#ff9999;white-space:pre-wrap" hidden></p><div id="node-edit-fields" class="grid2"></div><label id="node-edit-raw" hidden>原始 Xray outbound JSON<textarea id="node-edit-json" rows="12" spellcheck="false"></textarea></label><div class="btns"><button class="green" id="btn-node-edit-save" onclick="saveNodeEdit()">校验并保存</button><button class="gray" onclick="$('node-edit-dialog').close()">取消</button></div></dialog>
 <dialog id="converter-template-dialog" style="background:#16232d;color:#dae7ef;border:1px solid #375266;border-radius:12px;width:min(800px,90vw);max-height:85vh">
   <h2 id="converter-template-title">上传 / 新建模板</h2>
@@ -550,6 +739,9 @@
   <p id="converter-template-message" aria-live="polite" style="white-space:pre-wrap"></p>
   <div class="btns"><button class="gray" id="btn-template-validate" onclick="submitConverterTemplate(false)">仅校验</button><button class="green" id="btn-template-save" onclick="submitConverterTemplate(true)">校验并保存</button><button class="gray" onclick="$('converter-template-dialog').close()">关闭</button></div>
 </dialog>
+<script src="vendor/qrcode-generator.js" defer></script>
+<script src="remote-management.js?v=remote-audit" defer></script>
+<script src="remote-inbounds.js?v=remote-audit" defer></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let signedIn = false;
@@ -650,7 +842,7 @@ async function toggleBoot(){
 async function loadStatus() {
   loadBoot().catch(()=>{ $('boot-status').textContent='开机自启状态读取失败'; });
   const d = await api({ action: 'status' });
-  if(!Number($('engine-state').dataset.conflict||0))$('engine-state').textContent=d.running?(d.engine==='mihomo'?'Mihomo运行中':'Xray运行中'):'未运行';
+  if(!Number($('engine-state').dataset.conflict||0))$('engine-state').textContent=d.running?(d.engine==='mihomo'?($('engine-state').dataset.remote==='1'?'Mihomo运行中 · Xray远程接入':'Mihomo运行中'):'Xray运行中'):'未运行';
   if(d.running)$('startup-readiness').textContent='代理正在运行；开机延时设置只影响下次开机。';else loadReadiness().catch(()=>{});
   $('status').innerHTML = d.running ? '<span class="ok">● 运行中</span>' : '<span class="bad">○ 未运行</span>';
   $('current-item-label').textContent=d.engine==='mihomo'?'当前配置':'当前节点';
@@ -758,6 +950,13 @@ async function loadLog() {
 }
 const pages={maintenance:['备份与任务','配置备份恢复与定时维护'],diagnostics:['网络诊断','检查网络故障并解释分流结果'],overview:['概览','服务状态与常用操作'],nodes:['Xray 节点与订阅','用于Xray模式；Mihomo请在订阅转换页导入，并在Zashboard选择节点'],proxy:['代理与分流','直连域名/IP、自定义规则、透明代理与兼容选项'],dns:['DNS 设置','解析引擎、上游与缓存设置'],overrides:['Mihomo 配置覆写','独立保存自定义规则、节点、策略组和高级配置'],conversion:['订阅转换与规则','本地订阅转换、规则模板与配置导入'],tools:['工具与日志','核心升级、测速、订阅转换和运行日志'],account:['管理员账户','修改登录密码和管理访问']};
 let sharedDNSProxy=false;
+pages.remote=['远程接入','管理入站、连接凭据、流量配额和有效期'];
+pages.remoteClients=['远程客户端','管理用户、入站绑定、流量配额和有效期'];
+pages.remoteGroups=['远程分组','组织客户端、批量维护并导出节点链接'];
+let remoteDraft={enabled:false,inbounds:[],accounts:[],groups:[]};
+let remoteUsage={},remoteInboundUsage={},remoteRevision='',remoteManaged3x=false;
+let remoteLoadSerial=0,remoteSavePending=false;
+let remoteLanAddress='',remoteModified=false;
 function showPage(name) {
   if(!pages[name]) name='overview';
   document.querySelectorAll('[data-page]').forEach(el=>{
@@ -767,14 +966,63 @@ function showPage(name) {
   $('page-title').textContent=pages[name][0];$('page-description').textContent=pages[name][1];
   history.replaceState(null,'',location.pathname+'#'+name);
   window.scrollTo({top:0,behavior:'instant'});
+  if(name.startsWith('remote') && signedIn) loadRemoteAccess().catch(e=>toast(e.message));
 }
 for(const el of document.querySelectorAll('.wrap > .card,.wrap > .grid2')) {
+  if(el.dataset.page) continue;
   const title=el.querySelector('h2')?.textContent || '';
   el.dataset.page=/^(配置备份|可视化任务)/.test(title)?'maintenance':/^(一键网络诊断|分流结果解释)/.test(title)?'diagnostics':title.startsWith('配置覆写')?'overrides':/^(内核模式|运行状态)/.test(title)?'overview':/^(Mihomo 专用|订阅|添加|节点)/.test(title)?'nodes':/^本地订阅(转换|过滤)/.test(title)?'conversion':title.startsWith('DNS')||title.startsWith('mosdns')?'dns':/^(设备独立策略|设备访问|Xray 自定义分流|自定义分流|代理、|透明代理|端口设置)/.test(title)?'proxy':title.startsWith('管理员')?'account':'tools';
 }
 showPage(location.hash.slice(1));
 
-
+async function loadRemoteAccess(force=false) {
+  const serial=++remoteLoadSerial;
+  const draftAtRequest=force?JSON.stringify({...remoteDraft,enabled:$('remote-enabled').checked}):null;
+  const data=await api({action:'get_remote_access'});
+  if(serial!==remoteLoadSerial) return;
+  remoteInboundUsage=data.inbound_usage || {};
+  remoteManaged3x=data.fused===true;
+  remoteLanAddress=data.lan_address || '';
+  remoteUsage=data.usage || {};
+  if(!remoteModified || draftAtRequest===JSON.stringify({...remoteDraft,enabled:$('remote-enabled').checked})) {
+    remoteDraft={enabled:data.settings.enabled,
+      inbounds:asArray(data.settings.inbounds).map(p=>({...p,clients:asArray(p.clients)})),
+      accounts:asArray(data.settings.accounts).map(a=>({...a,groups:asArray(a.groups)})),
+      groups:asArray(data.settings.groups)};
+    remoteRevision=data.revision || '';
+    $('remote-enabled').checked=remoteDraft.enabled;
+    remoteModified=false;
+  }
+  window.renderRemoteList?.();
+  $('btn-remote-save').disabled=remoteManaged3x || remoteSavePending;
+  $('remote-state').textContent=remoteManaged3x ? '线上仍由融合版 3x-ui 提供服务；切换前不能应用原生草稿。' : data.running
+    ? (data.mode==='mihomo'?'Xray 远程入站运行中，Mihomo 负责透明代理。':'远程入站与透明代理共用 Xray。')
+    : data.settings.enabled ? '已配置，当前未发现已加载的原生入站；请查看入站诊断。' : '远程接入已停用。';
+}
+function discardRemoteDraft() {
+  if(!remoteSavePending&&remoteModified&&confirm('放弃本地草稿并重新读取已保存的配置？')) {
+    loadRemoteAccess(true).catch(e=>toast(e.message));
+  }
+}
+async function saveRemoteAccess() {
+  if(remoteManaged3x) {toast('请先完成融合版迁移并切换服务');return;}
+  if(remoteSavePending) return;
+  remoteSavePending=true;
+  try { await busy($('btn-remote-save'),async()=>{
+    try {
+      if(!remoteRevision) {toast('请先刷新远程接入配置');return;}
+      const draft=()=>JSON.stringify({...remoteDraft,enabled:$('remote-enabled').checked});
+      const data=draft(),revision=remoteRevision;
+      const plan=await api({action:'preview_remote_access',data,revision});
+      if(!await confirmRemotePlan(plan)) return;
+      if(data!==draft()||revision!==remoteRevision) {toast('草稿已变化，请重新预览');return;}
+      const result=await api({action:'save_remote_access',data,revision,token:plan.token});
+      toast(result.msg,7000);
+      if(data===draft()&&revision===remoteRevision) await loadRemoteAccess(true);
+      await loadEngine();
+    } catch(e) { toast(e.message,10000); }
+  }); } finally {remoteSavePending=false;$('btn-remote-save').disabled=remoteManaged3x;}
+}
 async function loadAccess(){const d=await api({action:'get_access'});$('access-mode').value=d.mode;$('access-macs').value=d.macs;$('access-ips').value=d.ips;$('access-device').innerHTML='<option value="">请选择设备</option>'+(Array.isArray(d.devices)?d.devices:[]).map(x=>`<option value="${esc(x.ip)}">${esc(x.name)} · ${esc(x.ip)} · ${esc(x.mac)}</option>`).join('');}
 function addAccessDevice(){const value=$('access-device').value;if(!value)return;const list=$('access-ips').value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);if(!list.includes(value))list.push(value);$('access-ips').value=list.join('\n');toast('已加入草稿，保存后生效');}
 async function saveAccess(){busy($('btn-access'),async()=>{try{const d=await api({action:'save_access',data:JSON.stringify({mode:$('access-mode').value,macs:$('access-macs').value,ips:$('access-ips').value})});toast(d.msg,6000);await loadAccess();}catch(e){toast(e.message,7000);}});}
@@ -949,7 +1197,7 @@ async function deleteSubscription(id){if(!confirm('移除订阅并保留现有�
 
 
 let activeEngine='xray';
-function renderEngineState(d){const x=Number(d.counts?.xray||0),m=Number(d.counts?.mihomo||0);$('engine-state').dataset.conflict=x&&m?'1':'0';$('engine-state').textContent=x&&m?'Xray与Mihomo同时运行（冲突，请重启服务）':x?'Xray运行中':m?'Mihomo运行中':'未运行';}
+function renderEngineState(d){const x=Number(d.counts?.xray||0),m=Number(d.counts?.mihomo||0),r=Number(d.counts?.remote_xray||0);$('engine-state').dataset.conflict=x&&m?'1':'0';$('engine-state').dataset.remote=r?'1':'0';$('engine-state').textContent=x&&m?'透明代理内核冲突，请重启服务':x?'Xray运行中':m?(r?'Mihomo运行中 · Xray远程接入':'Mihomo运行中'):'未运行';}
 async function loadEngine(){const d=await api({action:'get_engine'});activeEngine=d.engine;setTimeout(markEngineFields,0);$('engine-mode').value=d.engine;renderEngineState(d);markEngineFields();}
 async function switchEngine(){busy($('btn-engine'),async()=>{try{toast('正在校验配置并切换内核，请稍候…',30000);const d=await api({action:'switch_engine',engine:$('engine-mode').value});toast(d.msg,7000);await loadEngine();await loadStatus();await loadEngineLog();}catch(e){toast(e.message,10000);await loadEngine();await loadEngineLog();}});}
 async function openZashboard(){try{const d=await api({action:'get_zashboard'});if(d.engine!=='mihomo'||!d.counts.mihomo){toast('请先切换并启动Mihomo模式');return;}window.open(d.url,'_blank','noopener');}catch(e){toast(e.message);}}
@@ -1152,6 +1400,7 @@ async function saveMosdns() {
 }
 async function loadAll() {
   if (!signedIn) return;
+  if(location.hash.startsWith('#remote')) loadRemoteAccess().catch(e=>toast(e.message));
   // 各区独立加载，一处失败不会阻断其余页面。
   const jobs=[loadArchitecture,loadVisualGroups,loadWebOps,loadStatus,loadOverrides,loadDNSProxy,loadMihomoDNS,loadGeoStatus,loadCoreVersions,loadEngine,loadLocalConversion,loadNodes,loadSubs,loadRecycle,loadDNS,loadMosdns,loadServiceSettings,loadAccess,loadCustomRules,loadPorts,loadPortFilter,loadLog];
   const results=await Promise.allSettled(jobs.map(job=>job()));

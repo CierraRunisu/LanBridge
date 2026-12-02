@@ -11,6 +11,8 @@
 | yq | [mikefarah/yq v4.54.1](https://github.com/mikefarah/yq/tree/v4.54.1) |
 | mosdns（旧配置兼容） | [IrineSistiana/mosdns v5.3.4](https://github.com/IrineSistiana/mosdns/tree/v5.3.4) |
 | Zashboard | [Zephyruso/zashboard v3.30.0](https://github.com/Zephyruso/zashboard/tree/v3.30.0) |
+| 3x-ui 原版面板与管理后端 | [MHSanaei/3x-ui v3.12.0，GNU GPL v3](https://github.com/MHSanaei/3x-ui/tree/v3.12.0) |
+| 节点二维码 | [qrcode-generator 2.0.4](https://www.npmjs.com/package/qrcode-generator/v/2.0.4) |
 | OpenWrt 管理运行环境 | [OpenWrt v24.10.4](https://github.com/openwrt/openwrt/tree/v24.10.4)、[packages](https://github.com/openwrt/packages)、[LuCI](https://github.com/openwrt/luci) |
 
 安装包的 `payload/COMPONENT-SOURCES.json` 和 `payload/runtime/SOURCES.json` 列出二进制分发地址、版本与 SHA-256。SubConverter-Extended 的便携运行库随其官方包分发，所带的第三方声明保留在 `payload/subconverter/base/third-party-licenses/`。Zashboard 的第三方声明在 `payload/web/zashboard/THIRD_PARTY_NOTICES.md`。
