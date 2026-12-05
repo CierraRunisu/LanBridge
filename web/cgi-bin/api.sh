@@ -560,6 +560,23 @@ LUA
         (cat "$CRASHDIR"/configs/rules/clash/*.list 2>/dev/null || true) | awk '!/^[[:space:]]*($|#)/{n++} END{printf "%d",n}'
         echo '}'
         ;;
+    get_global_bypass)
+        _out=$(lua "$CRASHDIR/scripts/libs/bypass-rules.lua" "$CRASHDIR" get 2>&1) || json_err "$_out"
+        json_result "$_out"
+        ;;
+    save_global_bypass)
+        _web_apply_snapshot global-bypass.list
+        _out=$(printf '%s' "$(qget rules)" | lua "$CRASHDIR/scripts/libs/bypass-rules.lua" "$CRASHDIR" save 2>&1) || json_err "$_out"
+        if cmp -s "$_web_apply_dir/global-bypass.list" "$CRASHDIR/configs/global-bypass.list" ||
+           { [ ! -e "$_web_apply_dir/global-bypass.list" ] && [ ! -s "$CRASHDIR/configs/global-bypass.list" ]; }; then
+            json_ok ',"msg":"全局绕过名单已保存"'
+        fi
+        if web_engine_running; then
+            _web_apply_restart
+            json_ok ',"msg":"全局绕过名单已生效"'
+        fi
+        json_ok ',"msg":"全局绕过名单已保存，下次启动生效"'
+        ;;
     save_custom_rules)
         _web_apply_snapshot rules/custom.list
         _rules_text=$(qget rules)

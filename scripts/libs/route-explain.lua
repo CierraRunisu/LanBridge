@@ -20,6 +20,26 @@ local function run()
   if v.action=='direct'then return done('直连','设备策略在进入核心前绕过')elseif v.action=='block'then return done('阻断','设备策略阻断匹配的TCP/UDP流量')end
  end end end
  if src~=''and cfg.proxy_scope=='local'then step('作用范围','直连','当前仅代理路由器本机，局域网设备不接管');return done('直连','该设备不在透明代理作用范围内')end
+ local bypass=assert(loadfile(root..'/scripts/libs/bypass-rules.lua'))(root)
+ local bypass_rules=bypass.parse(U.read(bypass.path))
+ if #bypass_rules>0 and ip~='' then
+  local family=ip:find(':',1,true) and '6' or '4'
+  for _,kind in ipairs({'LB_BY','LB_BD'}) do
+   if os.execute('ipset test '..kind..family..' '..U.q(ip)..' >/dev/null 2>&1')==0 then
+    step('全局绕过内核','直连',kind=='LB_BY' and '目标命中静态 IP 名单' or '目标 IP 已由 DNS 加入绕过集合')
+    return done('直连','目标 IP 在防火墙绕过名单中')
+   end
+  end
+ end
+ host=host:gsub('%.$','')
+ for _,rule in ipairs(bypass_rules) do
+  if (rule.kind=='domain' and (host==rule.value or host:sub(-#rule.value-1)=='.'..rule.value)) or
+     (rule.kind=='keyword' and host:find(rule.value,1,true)) then
+   step('全局绕过内核','等待 DNS 对照','域名命中 '..rule.entry)
+   uncertainties[#uncertainties+1]='域名命中绕过名单。需要路由器 DNS 解析后，再用实际目标 IP 判断是否绕过'
+   break
+  end
+ end
  if net=='udp'and(cfg.udp_proxy~='ON'or cfg.redir_mode=='redirect')then if cfg.block_quic=='ON'and port==443 then step('UDP / QUIC','阻断','未代理UDP，且启用QUIC阻断');return done('阻断','UDP 443被阻断')end;step('UDP代理','直连','UDP代理未开启');return done('直连','UDP流量未进入核心')end
  if cfg.ipv6_redir~='ON'and ip:find(':',1,true)then step('IPv6透明代理','直连','IPv6透明代理未开启');return done('直连','IPv6流量未进入核心')end
  if cfg.cn_direct=='ON'then if ip~=''then local set=ip:find(':',1,true)and'LB_CN6'or'LB_CN4';local rc=os.execute('ipset test '..set..' '..U.q(ip)..' >/dev/null 2>&1');if rc==0 then step('大陆IP绕过','直连','目标IP命中 '..set);return done('直连','防火墙已绕过核心；核心自定义规则不会处理此连接')end

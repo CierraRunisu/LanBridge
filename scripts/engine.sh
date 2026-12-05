@@ -225,13 +225,14 @@ case "${1:-start}" in
   sync_remote_clients || logger '远程接入的客户端状态更新失败，请检查服务日志' 31
   if [ "$current" = mihomo ];then dns_engine=xray;export dns_engine;fi
   detect_lan;detect_reserved;detect_firewall;detect_dnsmasq
-  fw_status >/dev/null 2>&1 && exit 0
+  if fw_status >/dev/null 2>&1 && { ! lb_bypass_domains || lb_bypass_dns_running; };then exit 0;fi
   now=$(date +%s);last=$(cat "$TMPDIR/network-recovery.last" 2>/dev/null)
   case "$last" in ''|*[!0-9]*) last=0;;esac
   [ "$((now-last))" -ge 30 ] || exit 0
   echo "$now" >"$TMPDIR/network-recovery.last"
   logger '检测到透明代理防火墙或策略路由丢失，正在恢复'
-  if fw_start && lb_dnsproxy_start && fw_status >/dev/null 2>&1;then
+  if fw_start && { if lb_bypass_domains;then dns_start;else lb_dnsproxy_start;fi; } &&
+     fw_status >/dev/null 2>&1;then
    echo applied >"$TMPDIR/fw.applied"
    logger '透明代理网络规则已自动恢复，核心进程保持运行'
   else

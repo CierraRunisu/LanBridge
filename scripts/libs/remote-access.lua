@@ -85,6 +85,13 @@ local function validate(input)
     local accounts=A.prepare(input,result,U.ip)
     local bindings, inbound_ids = {}, {}
     local unavailable = {[25500]=true, [15153]=true, [15154]=true, [15155]=true}
+    local bypass_text=U.read(root..'/configs/global-bypass.list')
+    if bypass_text~='' then
+        local bypass=assert(loadfile(root..'/scripts/libs/bypass-rules.lua'))(root)
+        for _,rule in ipairs(bypass.parse(bypass_text)) do
+            if rule.kind~='ip' then unavailable[15157]=true;break end
+        end
+    end
     for setting, default in pairs(reserved) do unavailable[tonumber(cfg[setting]) or default] = true end
     local active = 0
     for i, raw in ipairs(list(input.inbounds, 24, '入站列表无效或超过 24 个')) do

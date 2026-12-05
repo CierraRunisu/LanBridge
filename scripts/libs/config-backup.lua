@@ -16,6 +16,7 @@ webui_token
 local config_files={
  ['lanbridge.conf']=true, ['dns_hosts.list']=true, ['dnsproxy.json']=true, mac=true, ip_filter=true, ['web-tasks.json']=true,
  ['device-policies.json']=true, ['remote-access.json']=true, ['remote-usage.json']=true,
+ ['global-bypass.list']=true,
  ['sub-filters.json']=true, ['task/cron']=true, ['rules/custom.list']=true,
  ['mihomo/active-profile']=true, ['mihomo/controller.secret']=true,
  ['mihomo/dns.json']=true, ['mihomo/overrides.json']=true,

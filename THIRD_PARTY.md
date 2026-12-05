@@ -9,7 +9,7 @@
 | dnsproxy | [AdguardTeam/dnsproxy v0.86.0](https://github.com/AdguardTeam/dnsproxy/tree/v0.86.0) |
 | SubConverter-Extended | [Aethersailor/SubConverter-Extended v1.11.12](https://github.com/Aethersailor/SubConverter-Extended/tree/v1.11.12) |
 | yq | [mikefarah/yq v4.54.1](https://github.com/mikefarah/yq/tree/v4.54.1) |
-| mosdns（旧配置兼容） | [IrineSistiana/mosdns v5.3.4](https://github.com/IrineSistiana/mosdns/tree/v5.3.4) |
+| mosdns（域名绕过与旧配置兼容） | [IrineSistiana/mosdns v5.3.4](https://github.com/IrineSistiana/mosdns/tree/v5.3.4) |
 | Zashboard | [Zephyruso/zashboard v3.30.0](https://github.com/Zephyruso/zashboard/tree/v3.30.0) |
 | 3x-ui 原版面板与管理后端 | [MHSanaei/3x-ui v3.12.0，GNU GPL v3](https://github.com/MHSanaei/3x-ui/tree/v3.12.0) |
 | 节点二维码 | [qrcode-generator 2.0.4](https://www.npmjs.com/package/qrcode-generator/v/2.0.4) |

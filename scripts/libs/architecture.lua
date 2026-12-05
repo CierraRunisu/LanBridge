@@ -5,6 +5,6 @@ function A.available(path)local h=A.host();return U.fs.access(path,'x')and A.elf
 if not(cmd and (arg[0]or''):match('/architecture%.lua$'))then return A end
 if cmd=='host'then local h=A.host();io.write(h);return end
 if cmd=='check'then os.exit(A.available(arg[3])and 0 or 1)end
-local arch,raw=A.host();local p=dofile(root..'/scripts/libs/paths.lua');local paths={xray=root..'/bin/xray',mihomo=root..'/bin/mihomo',dnsproxy=root..'/bin/dnsproxy',yq=root..'/bin/yq',subconverter=p.converter(root)..'/subconverter'};local a={}
-for _,name in ipairs({'xray','mihomo','dnsproxy','yq','subconverter'})do local path=paths[name];local s=U.fs.stat(path);a[#a+1]={name=name,installed=s~=nil,arch=A.elf(path),matching=A.available(path),size=s and s.size or 0}end
+local arch,raw=A.host();local p=dofile(root..'/scripts/libs/paths.lua');local paths={xray=root..'/bin/xray',mihomo=root..'/bin/mihomo',dnsproxy=root..'/bin/dnsproxy',mosdns=root..'/bin/mosdns',yq=root..'/bin/yq',subconverter=p.converter(root)..'/subconverter'};local a={}
+for _,name in ipairs({'xray','mihomo','dnsproxy','mosdns','yq','subconverter'})do local path=paths[name];local s=U.fs.stat(path);a[#a+1]={name=name,installed=s~=nil,arch=A.elf(path),matching=A.available(path),size=s and s.size or 0}end
 io.write(U.j.encode({ok=true,arch=arch,machine=raw,supported=arch=='arm64'or arch=='amd64',components=a}))

@@ -16,18 +16,20 @@ mkdir -p "$ROOT/downloads"
 WORK="$ROOT/downloads/components-$(date +%s)-$$"
 mkdir -p "$WORK"
 # Prepare every component before replacing any installed file.
-for kind in xray mihomo dnsproxy yq subconverter;do
- case "$kind" in xray) repo=XTLS/Xray-core;;mihomo) repo=MetaCubeX/mihomo;;dnsproxy) repo=AdguardTeam/dnsproxy;;yq) repo=mikefarah/yq;;subconverter) repo=Aethersailor/SubConverter-Extended;;esac
+binary_components="xray mihomo dnsproxy mosdns yq"
+for kind in $binary_components subconverter;do
+ release=latest
+ case "$kind" in xray) repo=XTLS/Xray-core;;mihomo) repo=MetaCubeX/mihomo;;dnsproxy) repo=AdguardTeam/dnsproxy;;mosdns) repo=IrineSistiana/mosdns;release=tags/v5.3.4;;yq) repo=mikefarah/yq;;subconverter) repo=Aethersailor/SubConverter-Extended;;esac
  mkdir -p "$WORK/$kind";D="$WORK/$kind"
  echo "获取 $kind 的 $arch 官方版本"
- curl -4 -fsSL --connect-timeout 15 --max-time 60 --retry 2 "https://api.github.com/repos/$repo/releases/latest" >"$D/api.json" || exit 1
+ curl -4 -fsSL --connect-timeout 15 --max-time 60 --retry 2 "https://api.github.com/repos/$repo/releases/$release" >"$D/api.json" || exit 1
  lua "$ROOT/scripts/libs/component-catalog.lua" "$kind" "$arch" "$D" <"$D/api.json" || exit 1
  url=$(cat "$D/url");expected=$(cat "$D/sha256")
  curl -4 -fsSL --http1.1 --connect-timeout 15 --max-time 600 --retry 2 "$url" -o "$D/package" || exit 1
  actual=$(openssl dgst -sha256 "$D/package" | awk '{print $NF}')
  [ "$actual" = "$expected" ] || { echo "$kind 的SHA256校验失败，已保留原文件";exit 1; }
  case "$kind" in
-  xray)
+  xray|mosdns)
    lua "$ROOT/scripts/libs/extract-xray-zip.lua" "$D/package" "$D/entry.gz" "$kind" || exit 1
    gzip -dc "$D/entry.gz" >"$D/candidate" || exit 1
    ;;
@@ -55,7 +57,7 @@ for kind in xray mihomo dnsproxy yq subconverter;do
  chmod 755 "$D/candidate"
  lua "$ROOT/scripts/libs/architecture.lua" "$ROOT" check "$D/candidate" || { echo "$kind 的ELF架构不匹配";exit 1; }
  case "$kind" in
-  xray) "$D/candidate" version >/dev/null || exit 1;;
+  xray|mosdns) "$D/candidate" version >/dev/null || exit 1;;
   mihomo) "$D/candidate" -v >/dev/null || exit 1;;
   dnsproxy) "$D/candidate" --version >/dev/null || exit 1;;
   yq) "$D/candidate" --version >/dev/null || exit 1;;
@@ -75,12 +77,12 @@ if [ "$was_running" = 1 ];then sh "$ROOT/scripts/libs/validate-settings.sh" "$RO
 [ "$was_running" = 0 ] || sh "$ROOT/scripts/start.sh" stop || exit 1
 mkdir -p "$ROOT/bin" "$ROOT/downloads"
 rollback(){
- for kind in xray mihomo dnsproxy yq;do
+ for kind in $binary_components;do
   if [ -f "$WORK/$kind/old" ];then cp "$WORK/$kind/old" "$ROOT/bin/.$kind.rollback";chmod 755 "$ROOT/bin/.$kind.rollback";mv "$ROOT/bin/.$kind.rollback" "$ROOT/bin/$kind";elif [ -f "$WORK/$kind/installed" ];then rm -f "$ROOT/bin/$kind";fi
  done
 }
 commit_ok=1
-for kind in xray mihomo dnsproxy yq;do
+for kind in $binary_components;do
  [ ! -f "$ROOT/bin/$kind" ] || cp -p "$ROOT/bin/$kind" "$WORK/$kind/old" || { commit_ok=0;break; }
  cp "$WORK/$kind/candidate" "$ROOT/bin/.$kind.new" && chmod 755 "$ROOT/bin/.$kind.new" && mv "$ROOT/bin/.$kind.new" "$ROOT/bin/$kind" || { commit_ok=0;break; }
  : >"$WORK/$kind/installed"

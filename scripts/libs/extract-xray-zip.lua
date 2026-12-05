@@ -1,4 +1,4 @@
--- Extract only the official xray ZIP entry. Deflate data is wrapped in gzip
+-- Extract a named binary from an official release ZIP. Deflate data is wrapped in gzip
 -- so the router's existing gunzip can verify CRC and decompress it.
 local src,out=arg[1],arg[2];local entry=arg[3]or'xray'
 local f=assert(io.open(src,'rb'))

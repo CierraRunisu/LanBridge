@@ -35,6 +35,8 @@ Mihomo 的「模板管理」支持上传 `.ini` 或粘贴内容。自定义模�
 
 ### 透明代理与分流
 
+「代理与分流 → 全局绕过代理内核」在 Xray 和 Mihomo 下共用。填写域名（如 example.com）、域名关键词（如 keyword:example）或 IPv4 / IPv6 地址及 CIDR 网段。符合条件的透明代理流量会在防火墙阶段直连。域名规则随经过路由器 DNS 的解析结果更新。[填写示例和使用条件](docs/installation.md#全局绕过代理内核)
+
 支持 Redir、TProxy、透明代理目标端口过滤，以及中国大陆 IP 绕过。开启大陆 IP 绕过后，命中的连接在进入核心前直连。设备策略可按来源 IP 或网段设置 TCP、UDP、目标端口以及直连、代理、阻断动作。分流解释会展示设备策略、大陆 IP 绕过和端口过滤等判断，Mihomo 有对应的实时连接时还会显示实际命中的规则。
 
 ### DNS 解析
@@ -53,9 +55,9 @@ Xray 和 Mihomo 共用 IPv6 DNS 与 EDNS Client Subnet 设置。可以全局过�
 
 | `uname -m` 输出 | 选择 |
 | --- | --- |
-| `aarch64` / `arm64` | [ARM64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.1/LanBridge-0.4.1-arm64.tar.gz) |
-| `x86_64` / `amd64` | [AMD64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.1/LanBridge-0.4.1-amd64.tar.gz) |
-| 上述两种架构，计划从网页下载组件 | [无核心安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.1/LanBridge-0.4.1-no-core.tar.gz) |
+| `aarch64` / `arm64` | [ARM64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.2/LanBridge-0.4.2-arm64.tar.gz) |
+| `x86_64` / `amd64` | [AMD64 安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.2/LanBridge-0.4.2-amd64.tar.gz) |
+| 上述两种架构，计划从网页下载组件 | [无核心安装包](https://github.com/CierraRunisu/LanBridge/releases/download/v0.4.2/LanBridge-0.4.2-no-core.tar.gz) |
 
 下载后可用发布页的 `SHA256SUMS.txt` 校验。带核心的安装包已附运行组件，适合路由器暂时无法访问发布源时安装。无核心包可先打开管理网页，再在「工具与日志」点「在线下载匹配组件」。 [稳定版发布页](https://github.com/CierraRunisu/LanBridge/releases/latest)
 

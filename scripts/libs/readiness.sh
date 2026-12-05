@@ -7,6 +7,8 @@ load_config
 engine=${1:-${proxy_engine:-xray}}
 check(){ lua "$ROOT/scripts/libs/architecture.lua" "$ROOT" check "$1"; }
 . "$ROOT/scripts/libs/dnsproxy.sh"
+. "$ROOT/scripts/libs/global-bypass.sh"
+if lb_bypass_enabled;then lb_bypass_rules check || exit 1;fi
 if lb_dnsproxy_enabled;then
  check "$ROOT/bin/dnsproxy" || { echo '尚未安装与设备架构匹配的 dnsproxy，请到「设备架构与匹配组件」下载';exit 1; }
  lua - "$ROOT" <<'LUA' || exit 1

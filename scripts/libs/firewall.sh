@@ -42,6 +42,7 @@
 # -----------------------------------------------------------------------------
 
 . "$CRASHDIR/scripts/libs/dnsproxy.sh"
+. "$CRASHDIR/scripts/libs/global-bypass.sh"
 
 # _run CMD [ARGS...] —— 统一命令执行入口（测试钩子）
 _run() {
@@ -545,6 +546,14 @@ _fw_returns_common() {
 }
 
 # _fw_returns_dest FAM TABLE CHAIN —— 跳过目标为局域网/本机/保留地址的流量
+_fw_bypass_returns() {
+    lb_bypass_enabled || return 0
+    _fw_add "$1" "$2" "$3" -m set --match-set "LB_BY$1" dst -j RETURN
+    if lb_bypass_domains; then
+        _fw_add "$1" "$2" "$3" -m set --match-set "LB_BD$1" dst -j RETURN
+    fi
+}
+
 _fw_returns_dest() {
     _rd_fam=$1
     _rd_tbl=$2
@@ -555,6 +564,7 @@ _fw_returns_dest() {
         _rd_list=$_FW_DEST
     fi
     case "$_rd_chn" in *_PRE) _fw_device_direct "$_rd_fam" "$_rd_tbl" "$_rd_chn";;esac
+    _fw_bypass_returns "$_rd_fam" "$_rd_tbl" "$_rd_chn"
     if is_on "${cn_direct:-ON}";then
         if [ "$_rd_fam" = 6 ];then _rd_cn=LB_CN6;else _rd_cn=LB_CN4;fi
         _fw_add "$_rd_fam" "$_rd_tbl" "$_rd_chn" -m set --match-set "$_rd_cn" dst -j RETURN
@@ -799,6 +809,7 @@ _fw_mangle_tun() {
 _fw_dns_hijack() {
     _dh_fam=$1
     _dh_tgt=$(_fw_target redirect "$_FW_DNS_PORT")
+    if lb_bypass_domains; then _dh_tgt=$(_fw_target redirect 53); fi
 
     _fw_chain_new "$_dh_fam" nat LB_DNS_PRE
     _fw_returns_reply_local "$_dh_fam" nat LB_DNS_PRE
@@ -840,6 +851,7 @@ _fw_quic_block() {
     _fw_chain_new "$_qb_fam" filter LB_QUIC
     # 端口映射（DNAT）与回包不参与 QUIC 阻断，避免影响用户端口转发/UDP 服务
     _fw_returns_dnat_reply "$_qb_fam" filter LB_QUIC
+    _fw_bypass_returns "$_qb_fam" filter LB_QUIC
     if [ "$_FW_QBLOCK" = drop ]; then
         _fw_add "$_qb_fam" filter LB_QUIC -p udp --dport 443 -j DROP
     else
@@ -1377,6 +1389,11 @@ fw_start() {
     if is_on "${cn_direct:-ON}";then
         /bin/sh "$CRASHDIR/scripts/libs/cn-bypass.sh" load || { logger "大陆IP集合加载失败，保留直连网络" 31;return 1; }
     fi
+    if lb_bypass_enabled && ! lb_bypass_sets_load; then
+        lb_bypass_sets_clean
+        logger "全局绕过地址集合加载失败，保留直连网络" 31
+        return 1
+    fi
 
     # TUN 接口由核心创建，等待其出现
     if [ "$_FW_MODE" = tun ]; then
@@ -1461,6 +1478,7 @@ _fw_stop_loaded() {
 fw_stop() {
     _fw_load_ctx || return 1
     _fw_stop_loaded
+    if lb_bypass_enabled || _fw_have ipset; then lb_bypass_sets_clean; fi
     return 0
 }
 
@@ -1551,6 +1569,13 @@ _fw_status_family() {
 # _fw_status_loaded —— 假定上下文/能力已就绪：校验规则生效
 _fw_status_loaded() {
     _fw_have iptables || return 1
+    if lb_bypass_enabled; then
+        local sets set
+        sets=$(_run ipset list -name) || return 1
+        for set in LB_BY4 LB_BY6 LB_BD4 LB_BD6; do
+            printf '%s\n' "$sets" | grep -Fxq "$set" || return 1
+        done
+    fi
     _fw_status_family 4 || return 1
     if [ "$_FW_IPV6" = 1 ] && _fw_have ip6tables && _fw_v6_probe; then
         _fw_status_family 6 || return 1

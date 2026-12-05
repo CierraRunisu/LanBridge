@@ -17,6 +17,7 @@
 
 # _dns_log / _dns_have / _run —— 日志与命令封装
 . "$CRASHDIR/scripts/libs/dnsproxy.sh"
+. "$CRASHDIR/scripts/libs/global-bypass.sh"
 
 _run() {
     [ "$#" -gt 0 ] || return 1
@@ -92,6 +93,7 @@ _dns_upstream_target() {
 _dns_apply_upstream() {
     _dns_have uci || return 0
     _tgt=$(_dns_upstream_target)
+    if lb_bypass_domains; then _tgt='127.0.0.1#15157'; fi
     [ -n "$_tgt" ] || return 0
     _run uci -q delete dhcp.@dnsmasq[0].server 2>/dev/null
     if _run uci -q add_list "dhcp.@dnsmasq[0].server=$_tgt" 2>/dev/null; then
@@ -228,7 +230,8 @@ dns_start() {
         logger "DNS：无法保存恢复记录，取消接管" 31
         return 1
     fi
-    if ! lb_dnsproxy_start || ! _dns_apply_dnsmasq || ! _dns_apply_upstream; then
+    if ! lb_dnsproxy_start || { lb_bypass_domains && ! lb_bypass_dns_start "$(_dns_upstream_target)"; } ||
+       ! _dns_apply_dnsmasq || ! _dns_apply_upstream; then
         logger "DNS：接管失败，恢复原配置" 31
         dns_stop
         return 1
@@ -241,6 +244,7 @@ dns_start() {
 # dns_stop —— 幂等恢复 dnsmasq/resolv.conf 改动
 dns_stop() {
     lb_dnsproxy_stop || return 1
+    lb_bypass_dns_stop || return 1
     _dn_state=$(_dns_state_file)
     if [ ! -f "$_dn_state" ] && [ -f "$(_dns_dir)/dns.state" ]; then
         _dn_state="$(_dns_dir)/dns.state"

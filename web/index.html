@@ -454,6 +454,17 @@
     <div class="btns"><button class="green" id="btn-save-ov" onclick="saveOverrides()">校验并保存覆写</button><button class="gray" onclick="loadOverrides()">重新读取已保存设置</button></div><pre id="ov-message" hidden></pre>
   </div>
 
+  <div class="card" id="global-bypass-card" data-page="proxy">
+    <h2>全局绕过代理内核</h2>
+    <p class="muted">Xray 和 Mihomo 共用。命中的目标在防火墙层直接放行。域名包含其子域名，基于经过路由器 DNS 的解析结果匹配。</p>
+    <label class="f" for="global-bypass-keyword">域名关键词</label>
+    <div class="btns"><input id="global-bypass-keyword" placeholder="例如 example" maxlength="253"><button type="button" class="gray" onclick="appendGlobalBypassKeyword()">添加关键词</button></div>
+    <label class="f" for="global-bypass-rules">绕过名单（每行一条，留空可关闭）</label>
+    <textarea id="global-bypass-rules" rows="7" spellcheck="false" placeholder="example.com&#10;203.0.113.8&#10;203.0.113.0/24&#10;2001:db8::/32&#10;keyword:example"></textarea>
+    <div class="btns"><button type="button" class="green" id="btn-global-bypass" onclick="saveGlobalBypass()">校验并保存绕过名单</button></div>
+    <p class="muted">域名解析出的同一 IP 可能被多个站点共用。客户端使用独立的加密 DNS 时，域名和关键词可能无法识别。</p>
+  </div>
+
   <div class="card" id="custom-rules-card">
     <h2>Xray 自定义分流</h2>
     <p class="muted">本区仅用于Xray模式；Mihomo分流规则以本地转换模板为准。Xray自定义规则从上到下匹配，优先于订阅规则和大陆白名单。系统DNS、私有地址保护规则仍优先。规则仅作用于进入本代理的流量。</p>
@@ -536,7 +547,7 @@
 <div class="card" id="diagnostic-card"><h2>一键网络诊断</h2><p class="muted">按需检查核心进程、端口、国内直连、代理出口、系统DNS、透明代理入口、Geo文件及配置。不修改代理设置；报告不包含订阅地址和节点密码。</p><div class="btns"><button class="green" id="btn-diagnostics" onclick="startDiagnostics()">开始诊断</button><button class="gray" onclick="downloadDiagnostics()">下载诊断报告</button></div><div id="diagnostic-results">尚未运行诊断</div></div>
 <div class="card" id="route-explain-card"><h2>分流结果解释</h2><p class="muted">输入连接信息，逐层分析设备策略、大陆IP绕过、端口过滤与核心分流。Mihomo若有匹配的当前连接，显示实际命中；否则仅作静态分析。遇到Geo、规则集或逻辑规则无法确定时，会明确标注。</p><div class="grid2"><label class="f">域名或IP<input id="explain-host" placeholder="www.example.com"></label><label class="f">目标IP（可选，填写后可判断大陆绕过）<input id="explain-ip" placeholder="解析后的IPv4或IPv6"></label><label class="f">来源设备IP（可选）<input id="explain-source" placeholder="192.168.31.100"></label><label class="f">目标端口<input id="explain-port" type="number" min="1" max="65535" value="443"></label><label class="f">连接协议<select id="explain-network"><option value="tcp">TCP</option><option value="udp">UDP</option></select></label></div><button class="green" onclick="explainRoute()">解释分流结果</button><div id="route-explain-result"></div></div>
 
-<div class="card" id="architecture-card"><h2>设备架构与匹配组件</h2><p class="muted">自动检测CPU，下载对应的Xray、Mihomo、dnsproxy、yq及SubConverter-Extended。先校验官方SHA256和可执行文件架构，安装成功后清理本安装目录内不匹配的文件；缺少节点或完整规则配置时不会自动启动代理。</p><p id="architecture-state">正在检测…</p><div id="architecture-components"></div><div class="btns"><button class="gray" onclick="loadArchitecture()">重新检测架构</button><button class="green" id="btn-fetch-components" onclick="fetchMatchedComponents()">在线下载匹配组件</button></div><pre id="components-log" hidden></pre></div>
+<div class="card" id="architecture-card"><h2>设备架构与匹配组件</h2><p class="muted">自动检测CPU，下载对应的Xray、Mihomo、dnsproxy、mosdns、yq 及 SubConverter-Extended。先校验官方SHA256和可执行文件架构，安装成功后清理本安装目录内不匹配的文件；缺少节点或完整规则配置时不会自动启动代理。</p><p id="architecture-state">正在检测…</p><div id="architecture-components"></div><div class="btns"><button class="gray" onclick="loadArchitecture()">重新检测架构</button><button class="green" id="btn-fetch-components" onclick="fetchMatchedComponents()">在线下载匹配组件</button></div><pre id="components-log" hidden></pre></div>
   <div class="card" id="geo-card"><h2>Geo 数据与规则更新</h2><p class="muted">GeoIP.dat、GeoSite.dat为Xray和Mihomo共享的兼容DAT数据；大陆IP文本名单用于防火墙绕过。更新Geo来源为Loyalsoldier；subconverter按钮更新本地模板和资源，保留旧目录。</p><div id="geo-rows">正在读取…</div><pre id="asset-log" hidden></pre></div>
 
   <div class="card" id="update-xray-card">
@@ -1041,6 +1052,28 @@ function appendPreset(){const line=$('rule-preset').value;const lines=$('custom-
 async function renameNode(id){const node=cachedNodes.find(n=>n.id===id);const name=prompt('节点名称',node?.name||'');if(name===null)return;try{await api({action:'node_rename',id,name});await loadNodes();}catch(e){toast(e.message);}}
 async function deleteNode(id){if(!confirm('将此节点移至回收备份？订阅更新可能重新导入。'))return;try{const d=await api({action:'node_delete',id});toast(d.msg);await loadNodes();await loadRecycle();}catch(e){toast(e.message);}}
 let rulesOriginal='';
+async function loadGlobalBypass(){
+  const settings=await api({action:'get_global_bypass'});
+  $('global-bypass-rules').value=settings.text||'';
+}
+function appendGlobalBypassKeyword(){
+  const field=$('global-bypass-keyword'),text=field.value.trim().toLowerCase();
+  if(!/^[a-z0-9._-]+$/.test(text)) {toast('请输入有效的域名关键词');return;}
+  const list=$('global-bypass-rules'),entry='keyword:'+text;
+  if(!list.value.split(/\r?\n/).some(line=>line.trim().toLowerCase()===entry)) {
+    list.value=[list.value.trimEnd(),entry].filter(Boolean).join('\n');
+  }
+  field.value='';
+}
+async function saveGlobalBypass(){
+  await busy($('btn-global-bypass'),async()=>{
+    try{
+      const result=await api({action:'save_global_bypass',rules:$('global-bypass-rules').value});
+      await loadGlobalBypass();
+      toast(result.msg,7000);
+    }catch(e){toast(e.message,9000);}
+  });
+}
 async function loadCustomRules(){
  const d=await api({action:'get_custom_rules'});
  rulesOriginal=(d.rules||[]).join('\n');$('custom-rules').value=rulesOriginal;
@@ -1419,7 +1452,7 @@ async function loadAll() {
   if (!signedIn) return;
   if(location.hash.startsWith('#remote')) loadRemoteAccess().catch(e=>toast(e.message));
   // 各区独立加载，一处失败不会阻断其余页面。
-  const jobs=[loadArchitecture,loadVisualGroups,loadWebOps,loadStatus,loadOverrides,loadDNSProxy,loadMihomoDNS,loadGeoStatus,loadCoreVersions,loadEngine,loadLocalConversion,loadNodes,loadSubs,loadRecycle,loadDNS,loadMosdns,loadServiceSettings,loadAccess,loadCustomRules,loadPorts,loadPortFilter,loadLog];
+  const jobs=[loadArchitecture,loadVisualGroups,loadWebOps,loadStatus,loadOverrides,loadDNSProxy,loadMihomoDNS,loadGeoStatus,loadCoreVersions,loadEngine,loadLocalConversion,loadNodes,loadSubs,loadRecycle,loadDNS,loadMosdns,loadServiceSettings,loadAccess,loadGlobalBypass,loadCustomRules,loadPorts,loadPortFilter,loadLog];
   const results=await Promise.allSettled(jobs.map(job=>job()));
   const errors=results.filter(r=>r.status==='rejected');
   if (signedIn && errors.length) toast('部分内容加载失败：'+errors.map(r=>r.reason.message).join('；'),6000);
